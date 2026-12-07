@@ -47,6 +47,32 @@ Check the 16 KB alignment of the native libraries:
 $ANDROID_HOME/build-tools/37.0.0/zipalign -c -P 16 -v 4 app/build/outputs/apk/debug/app-debug.apk
 ```
 
+## Machines
+
+Choose under **⋮ → Machine…** (remembered between sessions):
+
+| Machine | ROMs | Notes |
+|---|---|---|
+| BBC Model B | OS 1.2, BASIC 2, DFS 0.9 | 8271 disc controller |
+| BBC Model B + 64K sideways RAM | as above | banks 4–7 are RAM |
+| BBC B+ 64K | OS 2.0, BASIC 2, DFS 2.26 | WD1770, shadow and private RAM (`MODE 128`+) |
+| BBC B+ 128K | as above | plus sideways RAM in banks 0, 1, 12, 13 |
+| BBC Master 128 | MOS 3.20 (BASIC 4, DFS, ADFS, View, ViewSheet, Edit, Terminal) | 65C02 CPU, CMOS/clock (settings kept), shadow/ANDY/HAZEL |
+
+Tapes: open a `.uef` (or a `.zip` containing one) as you would a disk.
+Beebdroid inserts it and types `*TAPE` and `CHAIN""`. Fast tape is on.
+
+## Gamepads
+
+Bluetooth and USB gamepads work without setup:
+
+- **D-pad / left stick:** the game's direction keys, and BBC joystick 1.
+- **A / B / X / Y:** the game's action keys, in its on-screen
+  controller's order.
+- **A, L1, R1:** also joystick fire.
+- **START:** SPACE.
+- **SELECT:** ESCAPE.
+
 ## Opening disk images
 
 Beebdroid accepts `.ssd` (single-sided) and `.dsd` (double-sided) DFS disk

@@ -61,7 +61,7 @@ code into a GPLv2-only app.
    bbcmicro.co.uk maintainers a "Play in Beebdroid" link next to their
    jsbeeb link. Later, accept jsbeeb-style `model=` and `KEY.x=y`
    parameters for per-game key presets.
-3. **Emulation thread:** move `bbcRun()` off the UI thread. Pace it against
+3. ~~**Emulation thread**~~ (done): move `bbcRun()` off the UI thread. Pace it against
    the real clock and queue input from other threads. Isomage73's design is
    a good model. Use EGL14 or GLSurfaceView at the same time.
 4. **bbcmicro.co.uk catalogue (with the maintainers' agreement):**
@@ -69,16 +69,15 @@ code into a GPLv2-only app.
    - Filter by machine compatibility.
    - Load per-game key mappings as on-screen joypad presets.
    - Report downloads through the site's `count.php`.
-5. **Input:**
+5. **Input** (done, except mouse via ADVAL):
    - Physical gamepads, including analogue sticks mapped to the BBC's
      analogue joystick (ADVAL).
    - An ASCII keyboard mode (type what's printed on your keys) alongside the
      positional mode.
    - Mouse support via ADVAL.
    - Queued text input for pasting.
-6. **Save states** with thumbnails. The current code is half-wired: the
-   "saved games" adapter isn't shown anywhere.
-7. **Emulation scope (longer term):** 1770 FDC, B+/Master 128, UEF tape,
+6. ~~**Save states** with thumbnails~~ (done).
+7. **Emulation scope** (done: sideways RAM, UEF tape, 1770, B+, Master 128; not yet: Tube, ADFS hard discs, Econet): 1770 FDC, B+/Master 128, UEF tape,
    sideways RAM. Port these from BeebEm (GPLv2+) or B-em, or switch cores.
    The site's compatibility data shows which games need them.
 

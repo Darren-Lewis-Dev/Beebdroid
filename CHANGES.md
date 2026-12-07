@@ -186,6 +186,88 @@ Verified on the Android 17 emulator:
 - SHIFT+BREAK reboots the loaded disk.
 - Ctrl+Pause/Break from the keyboard does a hard reset.
 
+### Roadmap batch: threading, input, gamepads, save states, more machines
+
+Commits `e59fede`, `9299e26`, `8ea03c5`, `8253735`, `4f3d860` and
+`ee2ee9b`.
+
+**Emulation thread**
+- The emulator runs on its own thread (`EmulatorThread`), paced against
+  the real clock, at a steady 50 FPS.
+- Rendering uses EGL14, owned by that thread.
+- Every native call is queued onto the emulator thread, and JNI callbacks
+  use that thread's JNIEnv.
+
+**Input**
+- Key events are applied on the emulator thread with frame-based rules,
+  so fast typing and pasted text are no longer dropped or merged.
+- **Paste text** is a new menu item.
+- PC/Bluetooth keyboard symbols are mapped by character (`:` and `*` type
+  correctly); letters, digits and SHIFT stay positional.
+- BREAK, Ctrl+BREAK and SHIFT+BREAK work: tap BREAK, long-press it, or
+  use Pause/Break on a PC keyboard.
+- Esc, Tab, Ctrl, Caps Lock, the arrow keys and F1–F10 are mapped.
+
+**Gamepads**
+- The D-pad and left stick press the current game's direction keys and
+  move BBC joystick 1.
+- Face buttons press the game's action keys; A/L1/R1 are also joystick
+  fire.
+- START = SPACE, SELECT = ESCAPE.
+- The BBC's ADC was stubbed out, so `ADVAL` never completed; it is now
+  implemented.
+
+**Save states**
+- A **Saved** tab (save, restore, overwrite, long-press to delete) with
+  thumbnails.
+- Save states include B+/Master/sideways RAM state.
+- Fixed a missing `ReleaseByteArrayElements` that could lose saved data.
+
+**Other fixes**
+- Audio focus.
+- The deprecated `FragmentTabHost` replaced with a plain tab row.
+- Hot-path logging compiled out.
+
+**Machines** (new **Machine…** menu; the choice is remembered)
+
+| Machine | Status |
+|---|---|
+| BBC Model B | as before |
+| BBC Model B + 64K sideways RAM | banks 4–7 are RAM |
+| BBC B+ 64K / 128K | OS 2.0, DFS 2.26 on a new WD1770 controller, shadow and private RAM; the 128K adds sideways RAM in banks 0, 1, 12 and 13 |
+| BBC Master 128 | MOS 3.20, 65C02 (65SC12) CPU mode, CMOS RAM and real-time clock (saved between sessions), ANDY, HAZEL and shadow RAM, 1770 at &FE24 |
+
+**Core changes behind the new machines**
+- **Page-table memory map** (`mem.c`): replaces the flat array and the
+  16 KB copy on every ROM switch.
+- **UEF tape**: 6850 ACIA, serial ULA and UEF reader (`tape.c`), with
+  fast tape. Opening a `.uef` types `*TAPE` and `CHAIN""`.
+- **Ported from B-em** (GPL v2): `wd1770.c` from B-em 2.2, which matches
+  this disc layer, plus `cmos.c` and the tape code.
+
+**Tested**
+- *Host:* the 6502 functional test passes after every CPU change. The
+  Model B, B+ and Master each boot to BASIC.
+- *Android 17 emulator:*
+  - typing bursts with symbols, `ADVAL` and gamepad fire;
+  - save/restore, including a Master shadow screen;
+  - 50 FPS through rotation and background/resume;
+  - sideways RAM write/readback;
+  - the Welcome tape loading in about 10 seconds;
+  - B+ `MODE 128` and a disk boot through the 1770;
+  - Master BASIC 4 and a disk boot.
+
+**Known limits**
+- Restore a save state with the same machine selected as when it was
+  saved.
+- The 65SC12 has no Rockwell bit instructions, matching the real Master,
+  so Klaus Dormann's 65C02 extended test (built for Rockwell/WDC) does
+  not apply.
+- Master ADFS hard discs, the Tube/second processors and Econet are not
+  emulated.
+- Pressing a bare SHIFT in pasted text is not possible; text types
+  characters.
+
 ## Phase 4 verification (2026-12-07)
 
 **Device:** Android Emulator 37.3.10 on Windows (WHPX). Image

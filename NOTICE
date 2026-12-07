@@ -22,7 +22,11 @@ Authors and origins
   6502.c, main.c, main.h and video.c are based on Tom Walker's code.
   B-em is maintained at https://github.com/stardot/b-em.
 
-- 6502exec.c (portable 6502 interpreter) and the Android modernisation on
+- Ported from B-em (GPL v2): tape.c (ACIA, serial ULA, UEF: B-em 2.2
+  acia.c/serial.c/tape.c/uef.c), wd1770.c (B-em 2.2 wd1770.c) and cmos.c
+  (B-em cmos.c). mem.c follows B-em's B+/Master banking rules.
+
+- 6502exec.c (portable 6502/65C02 interpreter) and the Android modernisation on
   the modernise-android branch (2026) are contributed under the same
   GPL v2 licence.
 
@@ -32,8 +36,11 @@ Authors and origins
 
 ROM images
 ----------
+app/src/main/assets/roms/bplus (B+ OS 2.0, DFS 2.26) and roms/master
+(MOS 3.20, default CMOS image) come from B-em's roms/ directory, which
+distributes them "in good faith"; the same terms apply.
 app/src/main/assets/roms contains BBC Micro OS 1.2, BBC BASIC 2 and
-Acorn DFS 0.9 ROM images. These are copyright Acorn Computers Ltd (and
+Acorn DFS 0.9 ROM images (byte-identical to B-em's copies). These are copyright Acorn Computers Ltd (and
 successors) and are NOT covered by the GPL. They have long been
 distributed with BBC Micro emulators; check that their use suits you
 before publishing builds.
