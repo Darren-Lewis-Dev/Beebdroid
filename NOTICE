@@ -1,0 +1,46 @@
+Beebdroid - BBC Micro emulator for Android
+==========================================
+
+Licence
+-------
+Beebdroid is free software, distributed under the GNU General Public
+License, version 2 (see LICENSE). The original application's About
+screen states: "This FREE and OPEN SOURCE application is licensed under
+GNU General Public License v2.0". The upstream repository
+(github.com/littlefluffytoys/Beebdroid) did not include a licence file;
+LICENSE was added on the modernise-android branch to make that explicit.
+
+Authors and origins
+-------------------
+- Beebdroid application and emulator optimisations:
+  Copyright (c) 2011-2015 Little Fluffy Toys Ltd (Reuben Scratton and
+  contributors).
+
+- Emulator core (app/src/main/jni): derived from B-em v2.1 by Tom Walker,
+  licensed under the GNU GPL v2. Files carrying a "B-em v2.1 by Tom Walker"
+  header: 8271.c, adc.c, disc.c, sound.c, ssd.c, sysvia.c, uservia.c.
+  6502.c, main.c, main.h and video.c are based on Tom Walker's code.
+  B-em is maintained at https://github.com/stardot/b-em.
+
+- 6502exec.c (portable 6502 interpreter) and the Android modernisation on
+  the modernise-android branch (2026) are contributed under the same
+  GPL v2 licence.
+
+- The original Little Fluffy Toys vendored the NoNonsense-FilePicker
+  (Jonas Kalderstam, LGPL v3) in com.nononsenseapps.filepicker; it was
+  removed on the modernise-android branch.
+
+ROM images
+----------
+app/src/main/assets/roms contains BBC Micro OS 1.2, BBC BASIC 2 and
+Acorn DFS 0.9 ROM images. These are copyright Acorn Computers Ltd (and
+successors) and are NOT covered by the GPL. They have long been
+distributed with BBC Micro emulators; check that their use suits you
+before publishing builds.
+
+Disk images
+-----------
+Beebdroid does not include any games. Games are downloaded from third-
+party archives (stairwaytohell.com, and in future possibly
+bbcmicro.co.uk) or loaded by the user, and remain the property of their
+respective copyright holders.

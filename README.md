@@ -62,6 +62,12 @@ $ANDROID_HOME/build-tools/37.0.0/zipalign -c -P 16 -v 4 app/build/outputs/apk/de
     kept for reference and no longer built
 - `app/src/main/assets/roms/`: BBC OS 1.2, BASIC 2 and Acorn DFS 0.9 ROMs
 
+## Licence
+
+Beebdroid is licensed under the GNU General Public License v2 (see
+[LICENSE](LICENSE)). The emulator core is derived from Tom Walker's B-em.
+See [NOTICE](NOTICE) for authorship and third-party material.
+
 ## ROMs
 
 The bundled ROM images are Acorn copyright and have been distributed with
