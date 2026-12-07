@@ -32,17 +32,12 @@ import android.widget.ListView;
 import android.widget.Toast;
 
 
-import android.database.Cursor;
-import android.provider.OpenableColumns;
 import android.view.LayoutInflater;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.fragment.app.Fragment;
 
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
 
 
 public class LoadDisk extends AppCompatActivity {
@@ -413,12 +408,13 @@ public class LoadDisk extends AppCompatActivity {
                 return;
             }
             final Activity activity = getActivity();
-            final String name = displayName(activity, uri);
+            final android.content.Context appContext = activity.getApplicationContext();
             Network.EXECUTOR.execute(() -> {
-                String error = null;
+                String name = DiskImporter.displayName(appContext, uri);
                 DiskInfo disk = null;
+                String error = null;
                 try {
-                    disk = importDisk(activity, uri, name);
+                    disk = DiskImporter.importUri(appContext, uri, name);
                 } catch (IOException e) {
                     error = "Could not load " + name + ": " + e.getMessage();
                 }
@@ -433,69 +429,11 @@ public class LoadDisk extends AppCompatActivity {
                         return;
                     }
                     // InstalledDisks is only touched on the main thread
-                    DiskInfo existing = InstalledDisks.getByKey(result.key);
-                    selectedDisk = (existing != null) ? existing : InstalledDisks.add(result);
+                    selectedDisk = DiskImporter.register(result);
                     activity.setResult(ID_RESULT_LOADDISK);
                     activity.finish();
                 });
             });
-        }
-
-        private static String displayName(Activity activity, Uri uri) {
-            try (Cursor c = activity.getContentResolver().query(uri,
-                    new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-                if (c != null && c.moveToFirst()) {
-                    String n = c.getString(0);
-                    if (!TextUtils.isEmpty(n)) {
-                        return n;
-                    }
-                }
-            } catch (Exception e) {
-                // fall through
-            }
-            String last = uri.getLastPathSegment();
-            return (last != null) ? last : "disk.ssd";
-        }
-
-        /** Copies (and unzips if needed) the picked file into app storage. */
-        private static DiskInfo importDisk(Activity activity, Uri uri, String name) throws IOException {
-            File dir = new File(activity.getFilesDir(), "local");
-            if (!dir.isDirectory() && !dir.mkdirs()) {
-                throw new IOException("cannot create " + dir);
-            }
-            String safeName = name.replaceAll("[^A-Za-z0-9._-]", "_");
-            File tmp = new File(dir, safeName + ".tmp");
-            try (InputStream in = activity.getContentResolver().openInputStream(uri);
-                 OutputStream out = new FileOutputStream(tmp)) {
-                if (in == null) {
-                    throw new IOException("cannot open");
-                }
-                byte[] buf = new byte[16384];
-                int n;
-                while ((n = in.read(buf)) != -1) {
-                    out.write(buf, 0, n);
-                }
-            }
-            String baseName = safeName;
-            File target;
-            if (safeName.toLowerCase().endsWith(".zip")) {
-                baseName = safeName.substring(0, safeName.length() - 4);
-                target = new File(dir, baseName);
-                Utils.unzip(tmp, target, true);
-            } else {
-                target = new File(dir, safeName);
-                if (target.exists()) {
-                    target.delete();
-                }
-                if (!tmp.renameTo(target)) {
-                    throw new IOException("cannot save disk image");
-                }
-            }
-            DiskInfo disk = new DiskInfo();
-            disk.key = "local/" + target.getName();
-            disk.title = baseName;
-            disk.publisher = "Local file";
-            return disk;
         }
     }
 

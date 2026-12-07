@@ -47,6 +47,31 @@ Check the 16 KB alignment of the native libraries:
 $ANDROID_HOME/build-tools/37.0.0/zipalign -c -P 16 -v 4 app/build/outputs/apk/debug/app-debug.apk
 ```
 
+## Opening disk images
+
+Beebdroid accepts `.ssd` (single-sided) and `.dsd` (double-sided) DFS disk
+images, either plain or inside a `.zip`. Images are copied into app-private
+storage and appear under **Installed** in the Load Disk screen. They can
+arrive in several ways:
+
+- **Load Disk → Local:** pick a file with the system file picker.
+- **Open from another app:** a browser download, file manager or cloud drive
+  (`ACTION_VIEW`). Registered MIME types are
+  `application/vnd.acorn.disc-image.ssd` and `.dsd` (as served by
+  bbcmicro.co.uk), `application/x-acorn-ssd`, and
+  `application/octet-stream`, which is how most file managers report
+  `.ssd` files.
+- **Share to Beebdroid** (`ACTION_SEND`).
+- **Play links**, which websites can use to offer "Play in Beebdroid":
+
+  ```
+  beebdroid://play?disc=<URL-encoded https:// link to a .ssd, .dsd or .zip>
+  ```
+
+  For example,
+  `beebdroid://play?disc=https%3A%2F%2Fexample.org%2Fgames%2FElite.ssd`.
+  The disk is downloaded (HTTPS only, up to 4 MB), installed and booted.
+
 ## Project layout
 
 - `app/src/main/java/com/littlefluffytoys/beebdroid/`: activities, on-screen

@@ -111,7 +111,7 @@ public class Beebdroid extends AppCompatActivity
     public native void bbcExit();
     public native int bbcRun();
     public native int bbcInitGl(int width, int height);
-    public native void bbcLoadDisc(ByteBuffer disc, int autoboot);
+    public native void bbcLoadDisc(ByteBuffer disc, int autoboot, int doubleSided);
     public native void bbcSetTriggers(short[] pc_triggers);
     public native void bbcKeyEvent(int scancode, int flags, int down);
     public native int bbcSerialize(byte[] buffer);
@@ -435,44 +435,136 @@ public class Beebdroid extends AppCompatActivity
 		hintActioned("hint_switch_keyboards");
 	}    	
 	
-    private void processDiskViaIntent() {
-        // Diskette passed from another process
-        Intent intent = getIntent();
-        if (intent.getAction() != null &&
-            intent.getAction().equals("com.littlefluffytoys.beebdroid.OPEN_DISK")) {
-        	bbcBreak(0);
-    		byte[] diskBytes = intent.getExtras().getByteArray("disk_image");
-    		diskImage = ByteBuffer.allocateDirect(diskBytes.length);
-    		diskImage.put(diskBytes);
-        	bbcLoadDisc(diskImage, 1);    
-		}
-        
-        // Disk image opened via intent (e.g. browser download)
-        Uri dataUri = intent.getData();
-        if (dataUri != null) {
-        	String scheme = dataUri.getScheme();
-        	if ("file".equals(scheme) || "content".equals(scheme)) {
-        		try {
-        			InputStream input = getContentResolver().openInputStream(dataUri);
-        			String last = dataUri.getLastPathSegment();
-        			if (last != null && last.toLowerCase().endsWith(".zip")) {
-        				ZipInputStream in = new ZipInputStream(input);
-        				ZipEntry entry = in.getNextEntry();        				
-    					Log.d(TAG, "its a zip! " + entry.getName());
-        				input = in;
-        			}
-					byte[] diskBytes = readInputStream(input);
-		    		diskImage = ByteBuffer.allocateDirect(diskBytes.length);
-		    		diskImage.put(diskBytes);
-					Log.d(TAG, "fileContents " + diskBytes.length);
-					bbcLoadDisc(diskImage, 1);
-				} catch (Exception e) {
-					e.printStackTrace();
-				}
-        	}
-        }
-    	
+    /** Scheme for "play this disk" links, e.g. from a games website. */
+    static final String PLAY_SCHEME = "beebdroid";
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+    	super.onNewIntent(intent);
+    	setIntent(intent);
+    	processDiskViaIntent(intent);
     }
+
+    private void processDiskViaIntent() {
+    	processDiskViaIntent(getIntent());
+    }
+
+    /**
+     * Handles disks sent from other apps:
+     * - ACTION_VIEW with a content:// or file:// disk image (e.g. "Open"
+     *   after a browser download, or a file manager),
+     * - ACTION_SEND with EXTRA_STREAM (the share sheet),
+     * - beebdroid://play?disc=https://... links,
+     * - the legacy com.littlefluffytoys.beebdroid.OPEN_DISK byte-array intent.
+     */
+    private void processDiskViaIntent(Intent intent) {
+    	if (intent == null || intent.getAction() == null) {
+    		return;
+    	}
+    	String action = intent.getAction();
+
+        if (action.equals("com.littlefluffytoys.beebdroid.OPEN_DISK")) {
+    		byte[] diskBytes = intent.getByteArrayExtra("disk_image");
+    		if (diskBytes != null && diskBytes.length <= DiskImporter.MAX_DISK_BYTES) {
+    			bbcBreak(0);
+    			diskImage = ByteBuffer.allocateDirect(diskBytes.length);
+    			diskImage.put(diskBytes);
+    			bbcLoadDisc(diskImage, 1, 0);
+    		}
+    		return;
+		}
+
+        Uri uri = null;
+        if (Intent.ACTION_VIEW.equals(action)) {
+        	uri = intent.getData();
+        } else if (Intent.ACTION_SEND.equals(action)) {
+        	uri = androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri.class);
+        }
+        if (uri == null) {
+        	return;
+        }
+        if (PLAY_SCHEME.equals(uri.getScheme())) {
+        	playFromLink(uri);
+        	return;
+        }
+        if ("content".equals(uri.getScheme()) || "file".equals(uri.getScheme())) {
+        	importAndBoot(uri);
+        }
+    }
+
+    /** Copies a disk image from another app into storage, then boots it. */
+    private void importAndBoot(final Uri uri) {
+    	final android.content.Context appContext = getApplicationContext();
+    	common.Network.EXECUTOR.execute(() -> {
+    		String name = DiskImporter.displayName(appContext, uri);
+    		DiskInfo disk = null;
+    		String error = null;
+    		try {
+    			disk = DiskImporter.importUri(appContext, uri, name);
+    		} catch (IOException | SecurityException e) {
+    			error = "Could not open " + name + ": " + e.getMessage();
+    		}
+    		postImportResult(disk, error);
+    	});
+    }
+
+    /**
+     * beebdroid://play?disc=https://example.org/game.ssd
+     * Downloads the disk (HTTPS only), installs it and boots it.
+     */
+    private void playFromLink(Uri link) {
+    	final String disc = link.getQueryParameter("disc");
+    	final Uri discUri = (disc != null) ? Uri.parse(disc) : null;
+    	if (discUri == null || !"https".equalsIgnoreCase(discUri.getScheme()) || discUri.getHost() == null) {
+    		Toast.makeText(this, "Unsupported link: disc must be an https:// URL", Toast.LENGTH_LONG).show();
+    		return;
+    	}
+    	String last = discUri.getLastPathSegment();
+    	final String name = !TextUtils.isEmpty(last) ? last : "disk.ssd";
+    	final File tmp = new File(getCacheDir(), "link-download.tmp");
+    	final android.content.Context appContext = getApplicationContext();
+    	Toast.makeText(this, "Downloading " + name + " from " + discUri.getHost(), Toast.LENGTH_SHORT).show();
+    	new common.Network.DownloadBinaryTask(tmp.getAbsolutePath(), false) {
+    		@Override
+    		protected String getUrl() {
+    			return discUri.toString();
+    		}
+    		@Override
+    		protected void onError(String errorText) {
+    			Toast.makeText(appContext, errorText, Toast.LENGTH_LONG).show();
+    		}
+    		@Override
+    		protected void onDownloadComplete() {
+    			common.Network.EXECUTOR.execute(() -> {
+    				DiskInfo disk = null;
+    				String error = null;
+    				try {
+    					if (tmp.length() > 4 * DiskImporter.MAX_DISK_BYTES) {
+    						throw new IOException("download is too large");
+    					}
+    					disk = DiskImporter.importFile(appContext, tmp, name);
+    				} catch (IOException e) {
+    					error = "Could not load " + name + ": " + e.getMessage();
+    				}
+    				postImportResult(disk, error);
+    			});
+    		}
+    	}.execute();
+    }
+
+    private void postImportResult(final DiskInfo disk, final String error) {
+    	common.Network.MAIN.post(() -> {
+    		if (isFinishing() || isDestroyed()) {
+    			return;
+    		}
+    		if (disk == null) {
+    			Toast.makeText(this, error, Toast.LENGTH_LONG).show();
+    			return;
+    		}
+    		loadDisk(DiskImporter.register(disk), true);
+    	});
+    }
+
     private static byte[] readInputStream(InputStream inputStream) throws IOException {
 		// Read to EOF. The old available()-based loop could stop early on
 		// content:// and network streams.
@@ -630,17 +722,19 @@ public class Beebdroid extends AppCompatActivity
 		}
 	
 		
+		int doubleSided = DiskImporter.isDoubleSided(diskInfo.key) ? 1 : 0;
+
 		// Load the disc and do the disc-start stuff
 		if (!TextUtils.isEmpty(diskInfo.bootCmd)) {
 			if (bootIt) {
 				bbcBreak(0);
 			}
-    		bbcLoadDisc(diskImage, 0);
+    		bbcLoadDisc(diskImage, 0, doubleSided);
 			keyboardTextWait = 20;
 			doFakeKeys(diskInfo.bootCmd);
 		}
 		else {
-			bbcLoadDisc(diskImage, (bootIt && TextUtils.isEmpty(diskInfo.bootCmd)) ? 1 : 0);
+			bbcLoadDisc(diskImage, (bootIt && TextUtils.isEmpty(diskInfo.bootCmd)) ? 1 : 0, doubleSided);
 		}
 		
 		// Set the right controller for the disk

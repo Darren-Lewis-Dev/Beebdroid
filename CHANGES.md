@@ -125,6 +125,41 @@ The `modernise-android` branch, starting from `1145109` on
   NullPointerException.
 - Removed per-switch ROMSEL logging from the hot path.
 
+### Licence and disk intents (`4219ee9` and following)
+
+- **Licence files:** added `LICENSE` (GPL v2) and `NOTICE`. The original
+  About screen already declared GPL v2 and the core is derived from B-em
+  (GPL v2), but the repository had no licence file.
+- **Shared importer:** new `DiskImporter`, used by the Local tab and by
+  incoming intents.
+  - Copies the image into `files/local/`.
+  - Unzips, preferring an `.ssd`/`.dsd` entry over the zip's first file.
+  - Rejects oversized files.
+  - Keeps the image's own file name.
+- **Opening disks from other apps** (upstream issue #3):
+  - `ACTION_VIEW` for `content://` and `file://` URIs, with the Acorn disk
+    MIME types plus `application/octet-stream`.
+  - `ACTION_SEND` from the share sheet.
+  - `beebdroid://play?disc=https://...` links.
+  - The activity is now `singleTask`, so a disk opened while the emulator is
+    running goes to the existing instance (`onNewIntent`).
+- **`.dsd` images:** now load with the core's double-sided loader. Before,
+  every disk was loaded as single-sided, so double-sided images read the
+  wrong tracks.
+
+Tested on the Android 17 emulator:
+
+| Test | Result |
+|---|---|
+| VIEW of a `.ssd` on cold start | Imported, SSD loader, booted |
+| VIEW of a `.dsd` while running | `onNewIntent`, imported, DSD loader, booted. A test DSD with a blank side 1 boots only if tracks are de-interleaved correctly |
+| SEND with `EXTRA_STREAM` | Imported and booted |
+| `beebdroid://play?disc=https://…/Citadel.zip` | Downloaded, extracted `Citadel.ssd`, booted |
+| `disc=http://…` | Rejected with a message |
+
+Not tested: a real share sheet from another app. adb can't attach the URI
+grant that the share sheet adds.
+
 ## Phase 4 verification (2026-12-07)
 
 **Device:** Android Emulator 37.3.10 on Windows (WHPX). Image

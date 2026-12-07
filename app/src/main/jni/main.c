@@ -71,14 +71,15 @@ JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcBreak(JN
 }
 
 
-JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcLoadDisc(JNIEnv * env, jobject  obj, jobject directBuffer, jint do_autoboot)
+JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcLoadDisc(JNIEnv * env, jobject  obj, jobject directBuffer, jint do_autoboot, jint double_sided)
 {
 	LOGI("bbcLoadDisc");
 
 	unsigned int size = (*env)->GetDirectBufferCapacity(env, directBuffer);
 	unsigned char* disc = (*env)->GetDirectBufferAddress(env, directBuffer);
 
-	loaddisc(0, 0, disc, size);
+	// Loader 0 = single-sided SSD, 1 = double-sided interleaved DSD (see disc.c)
+	loaddisc(0, double_sided ? 1 : 0, disc, size);
 
 	if (do_autoboot) {
 		autoboot = 150;

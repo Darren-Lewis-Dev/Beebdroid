@@ -54,15 +54,13 @@ code into a GPLv2-only app.
 
 ## 2. Proposed next steps (prioritised)
 
-1. **Licensing and ownership:** add LICENSE and NOTICE (GPLv2, crediting
-   B-em). Reply on #4 about the Play listing.
-2. **Open disk images from other apps (closes #3):**
-   - Add intent filters for `.ssd`/`.dsd`/`.uef` and the
-     `application/vnd.acorn.disc-image.*` MIME types, so "Open" after a
-     browser download launches Beebdroid.
-   - Add an `https` deep link handler that accepts jsbeeb-style parameters
-     (`disc`, `model`, `KEY.*`).
-   - No permission is needed for any of this.
+1. ~~**Licensing**: add LICENSE and NOTICE~~ (done). Still to do: reply on
+   #4 about the Play listing.
+2. ~~**Open disk images from other apps (closes #3)**~~ (done: VIEW, SEND
+   and `beebdroid://play?disc=` links). **Next:** propose to the
+   bbcmicro.co.uk maintainers a "Play in Beebdroid" link next to their
+   jsbeeb link. Later, accept jsbeeb-style `model=` and `KEY.x=y`
+   parameters for per-game key presets.
 3. **Emulation thread:** move `bbcRun()` off the UI thread. Pace it against
    the real clock and queue input from other threads. Isomage73's design is
    a good model. Use EGL14 or GLSurfaceView at the same time.

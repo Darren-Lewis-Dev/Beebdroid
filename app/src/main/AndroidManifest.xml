@@ -17,7 +17,8 @@
 		<activity
 			android:name=".Beebdroid"
 			android:label="Beebdroid"
-			android:exported="true">
+			android:exported="true"
+			android:launchMode="singleTask">
 
 			<intent-filter>
 				<action android:name="android.intent.action.MAIN" />
@@ -29,22 +30,49 @@
 				<category android:name="android.intent.category.DEFAULT" />
 			</intent-filter>
 
-			<intent-filter>
-				<action android:name="android.intent.action.VIEW" />
-				<data android:scheme="file" />
-				<data android:mimeType="*/*" />
-				<data android:pathPattern=".*\\.ssd" />
-				<data android:host="*" />
-			</intent-filter>
-
-			<!-- Disk images shared or opened from other apps (content:// URIs) -->
+			<!-- Disk images opened from a browser download or file manager.
+			     bbcmicro.co.uk serves application/vnd.acorn.disc-image.ssd;
+			     most file managers report .ssd/.dsd as application/octet-stream. -->
 			<intent-filter>
 				<action android:name="android.intent.action.VIEW" />
 				<category android:name="android.intent.category.DEFAULT" />
+				<category android:name="android.intent.category.BROWSABLE" />
 				<data android:scheme="content" />
+				<data android:scheme="file" />
+				<data android:mimeType="application/vnd.acorn.disc-image.ssd" />
+				<data android:mimeType="application/vnd.acorn.disc-image.dsd" />
+				<data android:mimeType="application/x-acorn-ssd" />
+				<data android:mimeType="application/octet-stream" />
+			</intent-filter>
+
+			<!-- Legacy file:// paths by extension -->
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:scheme="file" />
+				<data android:host="*" />
+				<data android:mimeType="*/*" />
+				<data android:pathPattern=".*\\.ssd" />
+				<data android:pathPattern=".*\\.dsd" />
+			</intent-filter>
+
+			<!-- Disk images shared from other apps -->
+			<intent-filter>
+				<action android:name="android.intent.action.SEND" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:mimeType="application/vnd.acorn.disc-image.ssd" />
+				<data android:mimeType="application/vnd.acorn.disc-image.dsd" />
+				<data android:mimeType="application/x-acorn-ssd" />
 				<data android:mimeType="application/octet-stream" />
 				<data android:mimeType="application/zip" />
-				<data android:mimeType="application/x-acorn-ssd" />
+			</intent-filter>
+
+			<!-- "Play in Beebdroid" links: beebdroid://play?disc=https://... -->
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<category android:name="android.intent.category.BROWSABLE" />
+				<data android:scheme="beebdroid" android:host="play" />
 			</intent-filter>
 
 		</activity>
