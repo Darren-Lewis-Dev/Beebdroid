@@ -110,10 +110,56 @@ The `modernise-android` branch, starting from `1145109` on
 - `./gradlew assembleDebug lintDebug` passes. A minimal GitHub Actions
   workflow runs both.
 
+### Fixes from emulator testing (`91ed155`)
+
+- **AudioTrack creation crash:** AudioFlinger refused the track immediately
+  after install ("uid not found"). Audio failure is now non-fatal: the
+  emulator runs silently and retries.
+- **Hardware/Bluetooth keyboard:** ENTER and SPACE were "clicking" the
+  focused toolbar button. BBC keys now go to the emulator from
+  `dispatchKeyEvent`, before any view sees them.
+- **Missed key presses:** every BBC key is held for at least 60 ms. Instant
+  down/up events, from fast taps, adb and some keyboards, were missed by the
+  OS keyboard scan.
+- **Load Disk crash:** selecting a section header crashed with a
+  NullPointerException.
+- Removed per-switch ROMSEL logging from the hot path.
+
+## Phase 4 verification (2026-12-07)
+
+**Device:** Android Emulator 37.3.10 on Windows (WHPX). Image
+`system-images;android-37.0;google_apis_ps16k;x86_64` (Android 17, API 37,
+**16 KB page size**, `getconf PAGE_SIZE` = 16384).
+
+| Check | Result |
+|---|---|
+| `./gradlew clean assembleDebug`, `assembleRelease`, `lintDebug` | Pass (lint: 0 errors) |
+| `compileSdk` / `targetSdk` (aapt2 badging) | 37 / 37 |
+| Native libraries 16 KB aligned (`zipalign -c -P 16`) | Pass. The app also runs on the 16 KB-page image |
+| App launches without crashing | Pass, after the AudioTrack fix above |
+| Boots to BASIC `>` prompt | Pass (`BBC Computer 32K / Acorn DFS / BASIC`) |
+| Hardware keyboard | Pass: `PRINT 6+7` gives `13` |
+| On-screen touch keyboard | Pass: `P.42` gives `42`, including instant taps |
+| Sound | AudioTrack created and *started* (31,250 Hz mono, `USAGE_GAME`); `VDU7` runs. Not heard: the emulator was driven remotely |
+| Online catalogue (HTTPS, covers) | Pass |
+| Download and boot a game | Pass: Chuckie Egg downloaded, unzipped, auto-booted and reached gameplay |
+| Local disk image via system picker | Pass: `Arcadians.zip` from Downloads was imported, unzipped and booted |
+| Rotate to landscape | Pass: emulator keeps running, no reset (~48 FPS) |
+| Background and resume | Pass: audio stops in background and restarts on resume; emulation continues |
+| Freeform window and display resize (foldable-style) | Pass |
+| Back with a game loaded | Resets to BASIC; a second Back exits |
+
+Not covered: a physical device, a split-screen pair, audible sound quality,
+a real Bluetooth gamepad or keyboard, and `content://` VIEW intents from
+another app.
+
 ## Known issues and unfinished work
 
-- **Not yet run on a device or emulator.** That is Phase 4. Everything above
-  is verified by building, by lint, and by host tests of the C core.
+- **Pasting or bulk text input:** keys that arrive in the same millisecond
+  overlap, so only some register. Normal typing is fine. A queued "type this
+  text" feature would fix it; the old `doFakeKeys` queue is a starting point.
+- The emulator still logs each disk sector read (`ssd_readsector`) at INFO
+  level.
 - The emulation loop still runs on the UI thread, driven by a 20 ms `Handler`
   tick. Moving it to a dedicated thread would reduce jank on slow devices.
 - Rendering still uses the legacy `javax.microedition.khronos.egl.EGL10` API

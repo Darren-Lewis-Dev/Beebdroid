@@ -44,3 +44,6 @@ build/
 # CMake / NDK
 .cxx/
 .kotlin/
+
+# Local emulator test screenshots
+phase4/
