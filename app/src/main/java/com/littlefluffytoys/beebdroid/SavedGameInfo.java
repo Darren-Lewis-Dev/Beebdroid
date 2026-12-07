@@ -159,40 +159,45 @@ public class SavedGameInfo {
     	if (filename == null) {
     		filename = "saved_" + Long.toString(System.currentTimeMillis());
     	}
-		try {
-			//FileOutputStream fileOut = new FileOutputStream(new File(dir, filename)); //, Context.MODE_PRIVATE);
-			FileOutputStream fileOut = beebdroid.openFileOutput(filename, Context.MODE_PRIVATE);
-			DataOutputStream dout = new DataOutputStream(fileOut);
-			
-			// Start with version number
-			dout.writeInt(1);
-			
-			// Disk name
-			String diskName = (diskInfo==null) ? "" : diskInfo.key;
-			dout.writeUTF(diskName);
 
-	        // Machine data, preceded by its length
-			offsetToMachineData = fileOut.getChannel().position();
-			byte[] buffer = new byte[65*1024];
-			int cb = beebdroid.bbcSerialize(buffer);
-			dout.writeInt(cb);
-			dout.write(buffer, 0, cb);
+		// Snapshot the machine state on the main thread (native state is not
+		// thread-safe), then compress the thumbnail and write the file on a
+		// background thread.
+		final byte[] machine = new byte[65*1024];
+		final int cbMachine = beebdroid.bbcSerialize(machine);
+		final String diskName = (diskInfo==null) ? "" : diskInfo.key;
+		final Bitmap thumb = thumbnail;
+		final File file = new File(beebdroid.getFilesDir(), filename);
+		final Context appContext = beebdroid.getApplicationContext();
+		current = this;
+		common.Network.EXECUTOR.execute(() -> {
+			String error = null;
+			try (FileOutputStream fileOut = new FileOutputStream(file);
+			     DataOutputStream dout = new DataOutputStream(fileOut)) {
+				// Start with version number
+				dout.writeInt(1);
 
-			// Thumbnail image
-			ByteArrayOutputStream bo = new ByteArrayOutputStream(16*1024);
-			thumbnail.compress(CompressFormat.PNG, 0, bo);
-			cb = bo.size();
-	        dout.write(bo.toByteArray(), 0, cb);
+				// Disk name
+				dout.writeUTF(diskName);
 
-			dout.close();
-			timestamp = System.currentTimeMillis();
-			current = this;
-			Toast.makeText(beebdroid, "Saved", Toast.LENGTH_SHORT).show();
-		}
-		catch (IOException ex) {
-			String text = "Error saving state: " + ex;
-			Toast.makeText(beebdroid, text, Toast.LENGTH_LONG).show();
-		}
+				// Machine data, preceded by its length
+				dout.flush();
+				offsetToMachineData = fileOut.getChannel().position();
+				dout.writeInt(cbMachine);
+				dout.write(machine, 0, cbMachine);
+
+				// Thumbnail image
+				ByteArrayOutputStream bo = new ByteArrayOutputStream(16*1024);
+				thumb.compress(CompressFormat.PNG, 0, bo);
+				dout.write(bo.toByteArray(), 0, bo.size());
+				timestamp = System.currentTimeMillis();
+			}
+			catch (IOException ex) {
+				error = "Error saving state: " + ex;
+			}
+			final String message = (error == null) ? "Saved" : error;
+			common.Network.MAIN.post(() -> Toast.makeText(appContext, message, Toast.LENGTH_SHORT).show());
+		});
 	}
 
 }

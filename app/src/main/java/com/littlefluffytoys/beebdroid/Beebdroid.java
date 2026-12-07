@@ -182,10 +182,6 @@ public class Beebdroid extends AppCompatActivity
 			return true;
 		}
     	
-    	// 'Back' is handled by backCallback (OnBackPressedDispatcher)
-    	if (keycode == KeyEvent.KEYCODE_BACK) {
-    		return super.onKeyDown(keycode, event);
-    	}
     	/*if (keycode == KeyEvent.KEYCODE_SHIFT_LEFT || keycode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
     		shiftDown = true;
     	}
@@ -195,7 +191,12 @@ public class Beebdroid extends AppCompatActivity
     	if (keycode == KeyEvent.KEYCODE_SHIFT_LEFT || keycode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
     		shiftDown = true;
     	}
-    	bbcKeyEvent(lookup(keycode), shiftDown?1:0, 1);
+    	// Keys with no BBC equivalent (including Back, which is handled by
+    	// backCallback) are passed on rather than sent to the emulator.
+    	int scancode = lookup(keycode);
+    	if (scancode != NO_BBC_KEY) {
+    		bbcKeyEvent(scancode, shiftDown?1:0, 1);
+    	}
     	return super.onKeyDown(keycode, event);
     }
     @Override
@@ -219,7 +220,10 @@ public class Beebdroid extends AppCompatActivity
     	if (keycode == KeyEvent.KEYCODE_SHIFT_LEFT || keycode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
     		shiftDown = false;
     	}
-    	bbcKeyEvent(lookup(keycode), shiftDown?1:0, 0);
+    	int scancode = lookup(keycode);
+    	if (scancode != NO_BBC_KEY) {
+    		bbcKeyEvent(scancode, shiftDown?1:0, 0);
+    	}
     	return super.onKeyUp(keycode, event);
     }
     
@@ -652,8 +656,9 @@ public class Beebdroid extends AppCompatActivity
     	//case KeyEvent.KEYCODE_LEFT_BRACKET: return 0x??;
     	//case KeyEvent.KEYCODE_RIGHT_BRACKET: return 0x??;
     	}
-    	return 0xaa;
+    	return NO_BBC_KEY;
     }
+    private static final int NO_BBC_KEY = 0xaa;
 
     //0x218=up arrow  0x118=%
     //0x278= 1/2      0x178=dbl vert pipe
