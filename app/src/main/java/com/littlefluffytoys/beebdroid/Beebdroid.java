@@ -276,6 +276,12 @@ public class Beebdroid extends AppCompatActivity
     public boolean dispatchKeyEvent(KeyEvent event) {
     	int keycode = event.getKeyCode();
     	int action = event.getAction();
+    	if (keycode == KeyEvent.KEYCODE_MENU) {
+    		if (action == KeyEvent.ACTION_UP) {
+    			onMenuClicked(findViewById(R.id.btnMenu));
+    		}
+    		return true;
+    	}
     	if (keycode == KeyEvent.KEYCODE_BREAK) {
     		// Pause/Break on a PC or Bluetooth keyboard
     		if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
@@ -527,6 +533,15 @@ public class Beebdroid extends AppCompatActivity
             }
         };
         getOnBackPressedDispatcher().addCallback(this, backCallback);
+        if (isTelevision()) {
+            // TV remotes: the D-pad is the BBC cursor keys, so BACK opens the menu
+            getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+                @Override
+                public void handleOnBackPressed() {
+                    onMenuClicked(findViewById(R.id.btnMenu));
+                }
+            });
+        }
         applyWindowInsets();
 
         if (!state.initialised) {
@@ -562,7 +577,9 @@ public class Beebdroid extends AppCompatActivity
 
         // Start the emulator thread (paused until onResume)
         emu = new EmulatorThread(this);
-        beebView.getHolder().addCallback(emu);
+        screenHolder = beebView.getHolder();
+        screenHolder.addCallback(emu);
+        externalDisplay = new ExternalDisplay(this);
         emu.start();
 
         setController(currentController);
@@ -880,6 +897,7 @@ public class Beebdroid extends AppCompatActivity
     	super.onStart();
     	visible = true;
     	updatePaused();
+    	externalDisplay.start();
     	requestAudioFocus();
     	androidx.core.content.ContextCompat.registerReceiver(this, noisyReceiver,
     			new android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY),
@@ -924,6 +942,7 @@ public class Beebdroid extends AppCompatActivity
     	super.onStop();
     	visible = false;
     	updatePaused();
+    	externalDisplay.stop();
     	unregisterReceiver(noisyReceiver);
     	abandonAudioFocus();
     	onEmu(() -> {
@@ -936,9 +955,49 @@ public class Beebdroid extends AppCompatActivity
     }
     @Override
     protected void onDestroy() {
-    	beebView.getHolder().removeCallback(emu);
+    	screenHolder.removeCallback(emu);
     	emu.shutdown();
     	super.onDestroy();
+    }
+
+    // ---- External display / TV -------------------------------------------
+
+    private ExternalDisplay externalDisplay;
+    /** Where the emulator draws: the built-in BeebView or an external display. */
+    private SurfaceHolder screenHolder;
+
+    /**
+     * Moves the BBC picture to another surface (a presentation on an external
+     * display), or back to the built-in screen when holder is null.
+     */
+    void moveScreenTo(SurfaceHolder holder, String displayName) {
+    	if (holder == null) {
+    		holder = beebView.getHolder();
+    	}
+    	if (holder == screenHolder) {
+    		return;
+    	}
+    	screenHolder.removeCallback(emu);
+    	emu.surfaceDestroyed(screenHolder);        // let go of the old surface
+    	screenHolder = holder;
+    	holder.addCallback(emu);
+    	boolean builtIn = holder == beebView.getHolder();
+    	// Hide the built-in screen while it isn't used, rather than leave a
+    	// frozen picture; showing it again re-creates its surface.
+    	beebView.setVisibility(builtIn ? View.VISIBLE : View.INVISIBLE);
+    	android.view.Surface s = holder.getSurface();
+    	if (s != null && s.isValid()) {
+    		android.graphics.Rect r = holder.getSurfaceFrame();
+    		emu.surfaceChanged(holder, 0, r.width(), r.height());
+    	}
+    	if (!builtIn) {
+    		Toast.makeText(this, getString(R.string.showing_on_display, displayName), Toast.LENGTH_LONG).show();
+    	}
+    }
+
+    private boolean isTelevision() {
+    	android.app.UiModeManager ui = (android.app.UiModeManager) getSystemService(UI_MODE_SERVICE);
+    	return ui != null && ui.getCurrentModeType() == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION;
     }
 
     // ---- Picture-in-picture -----------------------------------------------
