@@ -51,4 +51,5 @@
     <string name="resume">Resume</string>
     <string name="menu_pause">Pause</string>
     <string name="paused_by_menu">The BBC is paused.</string>
+    <string name="menu_pip">Picture-in-picture</string>
 </resources>

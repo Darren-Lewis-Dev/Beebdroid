@@ -595,6 +595,9 @@ public class Beebdroid extends AppCompatActivity
         });
         
         UserPrefs.setGrandfatheredIn(this, true);
+        if (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode()) {
+        	showOnlyScreen(true);   // recreated for the picture-in-picture window
+        }
         mouseJoystick = UserPrefs.getMouseJoystick(this);
         pcLetters = UserPrefs.getPcLetters(this);
     }
@@ -841,8 +844,6 @@ public class Beebdroid extends AppCompatActivity
     @Override
     public void onResume() {
     	super.onResume();
-    	resumed = true;
-    	updatePaused();
         //showHint("hint_load_disks", R.string.hint_load_disks, 5);
     }
     
@@ -860,21 +861,25 @@ public class Beebdroid extends AppCompatActivity
     			common.Network.EXECUTOR.execute(() -> Model.saveCmos(ctx, cmos));
     		});
     	}
-    	resumed = false;
-    	updatePaused();
         cancelPendingHints();
     }
 
-    private boolean resumed;
+    /**
+     * Started = visible, even if not focused (split screen, or
+     * picture-in-picture), so the BBC keeps running then.
+     */
+    private boolean visible;
 
     /** Runs the emulator only while it can be seen and the user hasn't paused it. */
     private void updatePaused() {
-    	emu.setPaused(!resumed || userPaused);
+    	emu.setPaused(!visible || userPaused);
     }
 
     @Override 
     public void onStart() {
     	super.onStart();
+    	visible = true;
+    	updatePaused();
     	requestAudioFocus();
     	androidx.core.content.ContextCompat.registerReceiver(this, noisyReceiver,
     			new android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY),
@@ -917,6 +922,8 @@ public class Beebdroid extends AppCompatActivity
     @Override
     public void onStop() {
     	super.onStop();
+    	visible = false;
+    	updatePaused();
     	unregisterReceiver(noisyReceiver);
     	abandonAudioFocus();
     	onEmu(() -> {
@@ -932,6 +939,77 @@ public class Beebdroid extends AppCompatActivity
     	beebView.getHolder().removeCallback(emu);
     	emu.shutdown();
     	super.onDestroy();
+    }
+
+    // ---- Picture-in-picture -----------------------------------------------
+
+    private boolean supportsPip() {
+    	return Build.VERSION.SDK_INT >= 26
+    			&& getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE);
+    }
+
+    /** Shrinks the BBC screen into a floating window; it keeps running. */
+    private void enterPip() {
+    	if (!supportsPip()) {
+    		return;
+    	}
+    	try {
+    		enterPictureInPictureMode(new android.app.PictureInPictureParams.Builder()
+    				.setAspectRatio(new android.util.Rational(4, 3))
+    				.build());
+    	} catch (IllegalStateException | IllegalArgumentException e) {
+    		Log.w(TAG, "Picture-in-picture not available", e);
+    	}
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean inPip, android.content.res.Configuration newConfig) {
+    	super.onPictureInPictureModeChanged(inPip, newConfig);
+    	showOnlyScreen(inPip);
+    }
+
+    private final List<View> hiddenForPip = new ArrayList<>();
+    private int[] marginsBeforePip;
+
+    /** In picture-in-picture, hide everything but the BBC screen. */
+    private void showOnlyScreen(boolean only) {
+    	android.view.ViewGroup.MarginLayoutParams lp =
+    			(beebView.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams)
+    			? (android.view.ViewGroup.MarginLayoutParams) beebView.getLayoutParams() : null;
+    	if (only && lp != null && marginsBeforePip == null) {
+    		// The landscape layout leaves room for side buttons; use it all
+    		marginsBeforePip = new int[] {lp.leftMargin, lp.topMargin, lp.rightMargin, lp.bottomMargin};
+    		lp.setMargins(0, 0, 0, 0);
+    		beebView.setLayoutParams(lp);
+    	} else if (!only && lp != null && marginsBeforePip != null) {
+    		lp.setMargins(marginsBeforePip[0], marginsBeforePip[1], marginsBeforePip[2], marginsBeforePip[3]);
+    		beebView.setLayoutParams(lp);
+    		marginsBeforePip = null;
+    	}
+    	if (only) {
+    		View child = beebView;
+    		android.view.ViewParent parent = child.getParent();
+    		while (parent instanceof android.view.ViewGroup) {
+    			android.view.ViewGroup group = (android.view.ViewGroup) parent;
+    			for (int i = 0; i < group.getChildCount(); i++) {
+    				View v = group.getChildAt(i);
+    				if (v != child && v.getVisibility() == View.VISIBLE) {
+    					v.setVisibility(View.GONE);
+    					hiddenForPip.add(v);
+    				}
+    			}
+    			if (group.getId() == R.id.root) {
+    				break;
+    			}
+    			child = group;
+    			parent = group.getParent();
+    		}
+    	} else {
+    		for (View v : hiddenForPip) {
+    			v.setVisibility(View.VISIBLE);
+    		}
+    		hiddenForPip.clear();
+    	}
     }
 
     /** Pause sound when another app takes audio focus (calls, music, etc). */
@@ -1349,12 +1427,15 @@ public class Beebdroid extends AppCompatActivity
 		popup.getMenuInflater().inflate(R.menu.main_overflow, popup.getMenu());
 		popup.getMenu().findItem(R.id.menu_mouse_joystick).setChecked(mouseJoystick);
 		popup.getMenu().findItem(R.id.menu_pc_letters).setChecked(pcLetters);
+		popup.getMenu().findItem(R.id.menu_pip).setVisible(supportsPip());
 		popup.setOnMenuItemClickListener(item -> {
 			int id = item.getItemId();
 			if (id == R.id.menu_load_disk) {
 				onOpenClicked(v);
 			} else if (id == R.id.menu_save_state) {
 				openLoadDisk(LoadDisk.TAB_SAVED);
+			} else if (id == R.id.menu_pip) {
+				enterPip();
 			} else if (id == R.id.menu_pause) {
 				pauseForUser(getString(R.string.paused_by_menu));
 			} else if (id == R.id.menu_paste) {
