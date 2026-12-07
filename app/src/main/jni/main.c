@@ -32,6 +32,9 @@ jobject  g_obj;
 jclass cls;
 static JavaVM *gJavaVM = 0;
 JNIEnv* env = 0;
+/* JNIEnv of the thread running the emulator (callbacks must use the
+ * calling thread's env, and the emulator no longer runs on the UI thread) */
+static JNIEnv* cb_env = 0;
 jmethodID midAudioCallback;
 jmethodID midVideoCallback;
 
@@ -89,6 +92,22 @@ JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcPressBre
 	resetting = 1;
 }
 
+/*
+ * Analogue joystick (via the BBC's ADC) and fire buttons (System VIA PB4/5).
+ * x, y: -128 (left/up) .. 127 (right/down). fire: 0 or 1.
+ */
+JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcSetJoystick(JNIEnv * env, jobject  obj, jint stick, jint x, jint y, jint fire) {
+	stick &= 1;
+	int vx = (128 - x) * 256, vy = (128 - y) * 256;
+	if (vx < 0) vx = 0;
+	if (vx > 0xFFFF) vx = 0xFFFF;
+	if (vy < 0) vy = 0;
+	if (vy > 0xFFFF) vy = 0xFFFF;
+	joyaxis[stick * 2] = vx;
+	joyaxis[stick * 2 + 1] = vy;
+	joybutton[stick] = fire ? 1 : 0;
+}
+
 JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcLoadDisc(JNIEnv * env, jobject  obj, jobject directBuffer, jint do_autoboot, jint double_sided)
 {
 	LOGI("bbcLoadDisc");
@@ -140,6 +159,9 @@ JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcInit(JNI
 	//monstartup("bbcmicro.so");
 
 	// Get reference to the Java Beebdroid object (needed for callbacks)
+	if (g_obj) {
+		(*env)->DeleteGlobalRef(env, g_obj);
+	}
 	g_obj = (*env)->NewGlobalRef(env, obj);
 
 	// Get pointers to memory and ROMs arrays, allocated on the Java side.
@@ -170,6 +192,7 @@ JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcInit(JNI
 
 JNIEXPORT jint JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcRun(JNIEnv * env, jobject  obj)
 {
+	cb_env = env;
 
 	if (autoboot)
 		autoboot--;
@@ -214,8 +237,8 @@ JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcKeyEvent
 		dump_pages();
 	}
 
-	// Press / unpress SHIFT
-	keys[0][0] = flags ? down : 0x00;
+	// SHIFT state after this event (computed on the Java side)
+	keys[0][0] = flags ? 1 : 0;
 	// Press / unpress the key
 	keys[col][row] = down? 1:0;
 	//LOGI("Key event %d,%d = %d", col, row, down);
@@ -249,14 +272,16 @@ JNIEXPORT int JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcSerialize
 	buff = save_video(buff);
 	buff = save_sysvia(buff);
 
-
-	return (buff - buff_orig);
+	int size = (int)(buff - buff_orig);
+	(*env)->ReleaseByteArrayElements(env, abuff, (jbyte*)buff_orig, 0);   /* copy back */
+	return size;
 }
 
 JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcDeserialize(JNIEnv * env, jobject  obj, jbyteArray abuff) {
 
 	LOGI("bbcDeserialize");
 	uint8_t* buff = (uint8_t*) (*env)->GetByteArrayElements(env, abuff, 0);
+	uint8_t* buff_orig = buff;
 
 	// RAM
 	memcpy(the_cpu->mem, buff, 65536);
@@ -267,8 +292,7 @@ JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcDeserial
 	buff = load_video(buff);
 	buff = load_sysvia(buff);
 
-
-
+	(*env)->ReleaseByteArrayElements(env, abuff, (jbyte*)buff_orig, JNI_ABORT);   /* read only */
 }
 
 void givealbuffer(int16_t *buf, int pos, int cb) {
@@ -276,7 +300,7 @@ void givealbuffer(int16_t *buf, int pos, int cb) {
 	// (*env)->ReleaseByteArrayElements(env, aaudiobuff, 0);
 
 	//LOGI("givealbuffer! %02X %02X %02X %02X %02X %02X %02X %02X", buf[0], buf[1], buf[2], buf[3], buf[4], buf[5], buf[6], buf[7]);
-	(*env)->CallVoidMethod(env, g_obj, midAudioCallback, pos, cb);
+	(*cb_env)->CallVoidMethod(cb_env, g_obj, midAudioCallback, pos, cb);
 
 }
 
@@ -621,7 +645,7 @@ void blit_to_screen(int source_x, int source_y, int width, int height)
     glDrawElements(GL_TRIANGLE_STRIP, 4, GL_UNSIGNED_SHORT, 0);
 
 	// Swap buffers on the java side (also updates FPS display)
-	(*env)->CallVoidMethod(env, g_obj, midVideoCallback);
+	(*cb_env)->CallVoidMethod(cb_env, g_obj, midVideoCallback);
 
 }
 

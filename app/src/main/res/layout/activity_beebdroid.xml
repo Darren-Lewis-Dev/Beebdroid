@@ -26,6 +26,19 @@
             android:src="@drawable/save"
             android:clickable="true"
             android:onClick="onOpenClicked"
+            android:contentDescription="@string/menu_load_disk"
+            />
+        <ImageView
+            android:id="@+id/btnMenu"
+            android:layout_width="48dp"
+            android:layout_height="?attr/actionBarSize"
+            android:layout_gravity="center"
+            android:scaleType="centerInside"
+            android:background="@drawable/button_bg"
+            android:src="@drawable/ic_more_vert"
+            android:clickable="true"
+            android:onClick="onMenuClicked"
+            android:contentDescription="@string/menu_more"
             />
     </LinearLayout>
 

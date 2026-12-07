@@ -60,6 +60,7 @@ import android.util.AttributeSet;
 import android.util.Log;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.SurfaceHolder;
@@ -82,7 +83,6 @@ public class Beebdroid extends AppCompatActivity
 	Model model;
     DiskInfo diskInfo;
     int last_trigger;
-    int keyboardTextWait;
 	AudioTrack audio;
 	ByteBuffer audiobuff;
     Handler handler = new Handler(Looper.getMainLooper());
@@ -92,8 +92,12 @@ public class Beebdroid extends AppCompatActivity
     BeebView beebView;
     Keyboard keyboard;
     ControllerView controller;
-    List<KeyEvent> keyboardTextEvents = new ArrayList<KeyEvent>();
-	KeyCharacterMap map  = KeyCharacterMap.load(0);
+	/** Drives the native emulator on its own thread (see EmulatorThread). */
+	EmulatorThread emu;
+	/** Bluetooth / USB gamepad input. */
+	final Gamepad gamepad = new Gamepad(this);
+	private volatile boolean audioMuted;
+	private android.media.AudioFocusRequest audioFocusRequest;
 	int fps, skipped;
 	TextView tvFps;
 	private KeyboardState keyboardShowing = KeyboardState.KEYBOARD;
@@ -118,69 +122,84 @@ public class Beebdroid extends AppCompatActivity
     public native int bbcSerialize(byte[] buffer);
     public native void bbcDeserialize(byte[] buffer);
     public native int bbcGetThumbnail(Bitmap bmp);
+    public native void bbcSetJoystick(int stick, int x, int y, int fire);
 
     long time_fps;
 
-    // This runnable drives the native emulation code
-    private Runnable runInt50 = new Runnable() {
-    	@Override public void run() {
-    		
-    		// Execute 1/50th of a second of BBC micro!
-    		long now = android.os.SystemClock.uptimeMillis();
-            handler.postAtTime(runInt50, now+20);
-    		if (beebView.gl == null) {
-    			if (beebView.egl == null) { // no surface yet
-    				return;
-    			}
-    			beebView.initgl();
-    			bbcInitGl(beebView.width, beebView.height);
-    		}
-    		int trigger = bbcRun();
- 		
-    		// Handle trigger events 
-    		if (controller.controllerInfo != null) {
-    			final List<TriggerAction> triggers = controller.controllerInfo.triggers;
-	    		if (trigger != last_trigger && triggers != null) {
-	    			Log.d("Trigger!", "PC hit trigger " + trigger);
-	    			last_trigger = trigger;
-	    			if (triggers.size() >= trigger) {
-		    			onTriggerFired(controller.controllerInfo.triggers.get(trigger-1));
-	    			}
-	    		}
-    		}
-    		
-            
-            // Automatic keyboard text
-            if (keyboardTextWait > 0) {
-            	keyboardTextWait--;
-            }
-            else {
-            	if (keyboardTextEvents.size() > 0) {
-	            	final KeyEvent event = keyboardTextEvents.remove(0);
-	            	if (event.getAction() == KeyEvent.ACTION_DOWN) {
-	            		onKeyDown(event.getKeyCode(), event);
-	            	}
-	            	if (event.getAction() == KeyEvent.ACTION_UP) {
-	            		handler.postDelayed(new Runnable() {
-	            			@Override public void run() {
-		            		onKeyUp(event.getKeyCode(), event);
-		            		keyboardTextWait = 1;
-	            			}
-	            		}, 10);
-	            	}
-            	}
-            }
+    /** Called on the emulator thread after each 1/50s frame. */
+    void onFrame(final int trigger) {
+    	emuFrame++;
+    	if (!keyFifo.isEmpty()) {
+    		processKeyFifo();
     	}
-    };
-    
-    
-    
+    	if (trigger != last_trigger) {
+    		last_trigger = trigger;
+    		handler.post(() -> {
+    			ControllerInfo info = controller.controllerInfo;
+    			if (info != null && info.triggers != null && trigger > 0 && info.triggers.size() >= trigger) {
+    				Log.d("Trigger!", "PC hit trigger " + trigger);
+    				onTriggerFired(info.triggers.get(trigger - 1));
+    			}
+    		});
+    	}
+    }
+
+    /** Run a native call on the emulator thread (or directly before it exists). */
+    void onEmu(Runnable r) {
+    	if (emu != null && emu.isAlive()) {
+    		emu.post(r);
+    	} else {
+    		r.run();
+    	}
+    }
+
+    /** Run a native call on the emulator thread and wait for its result. */
+    <T> T onEmuWait(java.util.concurrent.Callable<T> c) {
+    	if (emu != null && emu.isAlive()) {
+    		return emu.call(c);
+    	}
+    	try {
+    		return c.call();
+    	} catch (Exception e) {
+    		throw new RuntimeException(e);
+    	}
+    }
+
+    /** BBC analogue joystick: x, y in -127..127 (left/up negative). */
+    void setJoystick(final int stick, final int x, final int y, final boolean fire) {
+    	onEmu(() -> bbcSetJoystick(stick, x, y, fire ? 1 : 0));
+    }
+
+    ControllerInfo currentControllerInfo() {
+    	return currentController;
+    }
+
+    @Override
+    public boolean onGenericMotionEvent(MotionEvent event) {
+    	if (Gamepad.isJoystickMotion(event) && gamepad.onMotion(event)) {
+    		return true;
+    	}
+    	return super.onGenericMotionEvent(event);
+    }
+
+    /** Thread-safe wrappers used by SavedGameInfo. */
+    int serializeMachine(byte[] buffer) {
+    	Integer n = onEmuWait(() -> bbcSerialize(buffer));
+    	return (n != null) ? n : 0;
+    }
+
+    int getThumbnail(Bitmap bmp) {
+    	Integer n = onEmuWait(() -> bbcGetThumbnail(bmp));
+    	return (n != null) ? n : 0;
+    }
+
     /**
      * The BREAK key (soft reset). With ctrl: Ctrl+BREAK (hard reset).
      * With shift: SHIFT+BREAK (boot the disc).
      */
     public void pressBreak(boolean ctrl, boolean shift) {
-    	bbcPressBreak((ctrl ? 1 : 0) | (shift ? 2 : 0));
+    	final int flags = (ctrl ? 1 : 0) | (shift ? 2 : 0);
+    	onEmu(() -> bbcPressBreak(flags));
     	if (ctrl) {
     		Toast.makeText(this, "CTRL+BREAK", Toast.LENGTH_SHORT).show();
     	}
@@ -194,121 +213,175 @@ public class Beebdroid extends AppCompatActivity
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
     	int keycode = event.getKeyCode();
+    	int action = event.getAction();
     	if (keycode == KeyEvent.KEYCODE_BREAK) {
     		// Pause/Break on a PC or Bluetooth keyboard
-    		if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+    		if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
     			pressBreak(event.isCtrlPressed(), event.isShiftPressed());
     		}
     		return true;
     	}
-    	if (lookup(keycode) != NO_BBC_KEY) {
-    		if (event.getAction() == KeyEvent.ACTION_DOWN) {
-    			return onKeyDown(keycode, event);
+    	if (Gamepad.isGamepadKey(event) && gamepad.onKey(event)) {
+    		return true;
+    	}
+    	if (isXperiaPlay && action != KeyEvent.ACTION_MULTIPLE
+    			&& onXperiaKey(keycode, event, action == KeyEvent.ACTION_DOWN ? 1 : 0)) {
+    		return true;
+    	}
+    	if (action == KeyEvent.ACTION_DOWN) {
+    		if (event.getRepeatCount() > 0) {
+    			// The BBC OS does its own auto-repeat
+    			return physicalKeys.indexOfKey(keycode) >= 0 || super.dispatchKeyEvent(event);
     		}
-    		if (event.getAction() == KeyEvent.ACTION_UP) {
-    			return onKeyUp(keycode, event);
+    		int code = bbcCodeFor(event);
+    		if (code != NO_BBC_KEY) {
+    			physicalKeys.put(keycode, code);
+    			bbcKey(code, shiftDown ? 1 : 0, 1);
+    			// Consume it: otherwise ENTER/SPACE also "click" whichever
+    			// view has focus (e.g. the Load Disk button)
+    			return true;
+    		}
+    	} else if (action == KeyEvent.ACTION_UP) {
+    		int idx = physicalKeys.indexOfKey(keycode);
+    		if (idx >= 0) {
+    			int code = physicalKeys.valueAt(idx);
+    			physicalKeys.removeAt(idx);
+    			if (code == BeebKeys.BBCKEY_SHIFT) {
+    				shiftDown = false;
+    			}
+    			bbcKey(code, shiftDown ? 1 : 0, 0);
+    			return true;
     		}
     	}
     	return super.dispatchKeyEvent(event);
     }
 
-    /**
-     * The BBC OS scans the keyboard every 10ms, so a key released almost
-     * immediately (adb, some IMEs and fast keyboards) would be missed.
-     * Hold every key for at least this long.
-     */
-    private static final long MIN_KEY_HOLD_MS = 60;
-    private final android.util.SparseLongArray keyDownTimes = new android.util.SparseLongArray();
+    /** Physical keys currently down: Android keycode -> BBC code sent. */
+    private final android.util.SparseIntArray physicalKeys = new android.util.SparseIntArray();
 
     /**
-     * Press or release a BBC key, holding each press for at least
-     * MIN_KEY_HOLD_MS. Used by the physical keyboard and the on-screen
-     * keyboard and controllers.
+     * Maps a physical key press to a BBC key code. Printable symbols are
+     * mapped by character (so ':' on a PC keyboard gives the BBC ':' key,
+     * even though it is SHIFT+; on a PC); letters, digits and SHIFT are
+     * positional so games can use them as controls.
      */
-    public void bbcKey(int scancode, int flags, int down) {
-    	if (scancode == BeebKeys.BBCKEY_BREAK) {
+    private int bbcCodeFor(KeyEvent event) {
+    	int keycode = event.getKeyCode();
+    	if (keycode == KeyEvent.KEYCODE_SHIFT_LEFT || keycode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
+    		shiftDown = true;
+    		return BeebKeys.BBCKEY_SHIFT;
+    	}
+    	int uc = event.getUnicodeChar();
+    	if (uc > ' ' && !Character.isLetterOrDigit(uc)) {
+    		int code = BbcCharMap.codeFor((char) uc);
+    		if (code != NO_BBC_KEY) {
+    			return code;
+    		}
+    	}
+    	return lookup(keycode);
+    }
+
+    /** Minimum time the "tap the screen" CTRL+SPACE is held. */
+    private static final long MIN_KEY_HOLD_MS = 60;
+
+    /**
+     * Press or release a BBC key. Used by the physical keyboard, the
+     * on-screen keyboard and controllers, gamepads and typed text.
+     */
+    public void bbcKey(int code, int shift, int down) {
+    	if (code == BeebKeys.BBCKEY_BREAK) {
     		return; // not in the key matrix; see pressBreak()
     	}
-    	if (down != 0) {
-    		keyDownTimes.put(scancode, android.os.SystemClock.uptimeMillis());
-    		bbcKeyEvent(scancode, flags, 1);
-    	} else {
-    		releaseBbcKey(scancode, flags);
+    	// Codes may carry 0x100 (needs SHIFT) or 0x200 (needs no SHIFT), e.g.
+    	// '*' is SHIFT+':' on a BBC. The SHIFT state passed to the native code
+    	// is the state to leave the BBC's SHIFT key in after this event.
+    	int sc = code & 0xff;
+    	int shiftAfter = shift;
+    	if (code == BeebKeys.BBCKEY_SHIFT) {
+    		shiftAfter = down;                       // the SHIFT key itself (matrix 0x00)
+    	} else if ((code & 0x100) != 0 && down != 0) {
+    		shiftAfter = 1;
+    	} else if ((code & 0x200) != 0 && down != 0) {
+    		shiftAfter = 0;
     	}
+    	sendKey(sc, shiftAfter, down);
     }
 
-    private void releaseBbcKey(final int scancode, final int shift) {
-    	final long downTime = keyDownTimes.get(scancode, 0);
-    	long held = android.os.SystemClock.uptimeMillis() - downTime;
-    	if (held >= MIN_KEY_HOLD_MS) {
-    		bbcKeyEvent(scancode, shift, 0);
-    	} else {
-    		handler.postDelayed(() -> {
-    			// Skip if the key was pressed again in the meantime
-    			if (keyDownTimes.get(scancode, 0) == downTime) {
-    				bbcKeyEvent(scancode, shift, 0);
+    /** Sends a key event to the emulator thread. */
+    private void sendKey(final int scancode, final int flags, final int down) {
+    	onEmu(() -> queueKey(scancode, flags, down));
+    }
+
+    // ---- Emulator-thread key queue -------------------------------------
+    // Key events are applied in order, with two rules so the BBC OS keyboard
+    // scan (every 10ms, with 2-key rollover) always sees them:
+    //  - a key is held for at least MIN_KEY_FRAMES emulated frames;
+    //  - a key press never happens in the same frame as a key release
+    //    (otherwise e.g. I then N, which share a matrix column, merge).
+    // A press that doesn't follow a release in the same frame applies at
+    // once, so games still get simultaneous keys with no added latency.
+    private static final int MIN_KEY_FRAMES = 3;
+    private int emuFrame;
+    private int lastKeyUpFrame = Integer.MIN_VALUE / 2;
+    private final android.util.SparseIntArray keyDownFrame = new android.util.SparseIntArray();
+    private final java.util.ArrayDeque<int[]> keyFifo = new java.util.ArrayDeque<>();
+
+    private void queueKey(int scancode, int flags, int down) {
+    	keyFifo.add(new int[] {scancode, flags, down});
+    	processKeyFifo();
+    }
+
+    private void processKeyFifo() {
+    	int[] e;
+    	while ((e = keyFifo.peek()) != null) {
+    		if (e[2] != 0) {
+    			if (lastKeyUpFrame == emuFrame) {
+    				return;                      // wait for the next frame
     			}
-    		}, MIN_KEY_HOLD_MS - held);
+    			keyDownFrame.put(e[0], emuFrame);
+    			bbcKeyEvent(e[0], e[1], 1);
+    		} else {
+    			int pressedAt = keyDownFrame.get(e[0], Integer.MIN_VALUE / 2);
+    			if (emuFrame - pressedAt < MIN_KEY_FRAMES) {
+    				return;                      // hold it a little longer
+    			}
+    			bbcKeyEvent(e[0], e[1], 0);
+    			lastKeyUpFrame = emuFrame;
+    		}
+    		keyFifo.poll();
     	}
     }
 
-    @Override
-	public boolean onKeyDown(int keycode, KeyEvent event) {
-    	//Log.d(TAG, "onKeyDown " + keycode);
-    	
-    	if (isXperiaPlay && onXperiaKey(keycode, event, 1)) {
-			return true;
-		}
-    	
-    	/*if (keycode == KeyEvent.KEYCODE_SHIFT_LEFT || keycode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
-    		shiftDown = true;
+    /**
+     * Types text into the BBC (disk boot commands, "Paste text").
+     * Newlines become RETURN.
+     */
+    void typeText(String text) {
+    	for (char ch : text.replace("\r\n", "\n").toCharArray()) {
+    		int code = BbcCharMap.codeFor(ch);
+    		if (code == NO_BBC_KEY) {
+    			continue;
+    		}
+    		bbcKey(code, 0, 1);
+    		bbcKey(code, 0, 0);
     	}
-    	else {
-    		bbcKeyEvent(lookup(keycode), shiftDown?1:0, 1);
-    	}*/
-    	if (keycode == KeyEvent.KEYCODE_SHIFT_LEFT || keycode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
-    		shiftDown = true;
-    	}
-    	// Keys with no BBC equivalent (including Back, which is handled by
-    	// backCallback) are passed on rather than sent to the emulator.
-    	int scancode = lookup(keycode);
-    	if (scancode != NO_BBC_KEY) {
-    		bbcKey(scancode, shiftDown?1:0, 1);
-    		// Consume it: otherwise ENTER/SPACE also "click" whichever view
-    		// has focus (e.g. the Load Disk button) when using a keyboard.
-    		return true;
-    	}
-    	return super.onKeyDown(keycode, event);
     }
-    @Override
-	public boolean onKeyUp(int keycode, KeyEvent event) {
-    	if (isXperiaPlay && onXperiaKey(keycode, event, 0)) {
-			return true;
-		}
-    	//final int kc = keycode;
-    	//Log.d(TAG, "onKeyUp " + kc);
-    	/*handler.postDelayed(new Runnable() {
-    	@Override
-    	public void run() {
-	    	if (kc == KeyEvent.KEYCODE_SHIFT_LEFT || kc == KeyEvent.KEYCODE_SHIFT_RIGHT) {
-	    		shiftDown = false;
-	    	}
-	    	else {
-	    		bbcKeyEvent(lookup(kc), shiftDown?1:0, 0);
-	    	}
+
+    /** "Paste text" menu item: types the clipboard contents. */
+    private void pasteClipboard() {
+    	android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+    	if (cm == null || !cm.hasPrimaryClip() || cm.getPrimaryClip().getItemCount() == 0) {
+    		Toast.makeText(this, "Clipboard is empty", Toast.LENGTH_SHORT).show();
+    		return;
     	}
-    	}, 10);*/
-    	if (keycode == KeyEvent.KEYCODE_SHIFT_LEFT || keycode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
-    		shiftDown = false;
+    	CharSequence text = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+    	if (TextUtils.isEmpty(text)) {
+    		Toast.makeText(this, "Clipboard is empty", Toast.LENGTH_SHORT).show();
+    		return;
     	}
-    	int scancode = lookup(keycode);
-    	if (scancode != NO_BBC_KEY) {
-    		bbcKey(scancode, shiftDown?1:0, 0);
-    		return true;
-    	}
-    	return super.onKeyUp(keycode, event);
+    	typeText(text.toString());
     }
-    
+
     //
     // onXperiaKey
     //
@@ -316,7 +389,7 @@ public class Beebdroid extends AppCompatActivity
     	if (keycode==KeyEvent.KEYCODE_BACK && !event.isAltPressed()) return false;
     	ControllerInfo.KeyInfo info = controller.controllerInfo.keyinfosMappedByAndroidKeycode.get(keycode);
     	if (info != null) {
-    		bbcKeyEvent(info.scancode, shiftDown?1:0, isDown);
+    		bbcKey(info.scancode, shiftDown?1:0, isDown);
     		return true;
     	}
 		return false;
@@ -330,12 +403,6 @@ public class Beebdroid extends AppCompatActivity
     }
 
     
-    private void doFakeKeys(String text) {
-		KeyEvent[] evs = map.getEvents(text.toCharArray());
-		keyboardTextEvents.addAll(Arrays.asList(evs));
-    }
-    
-
     @Override
     public void onCreate(Bundle savedInstanceState)
     {
@@ -371,7 +438,7 @@ public class Beebdroid extends AppCompatActivity
             @Override
             public void handleOnBackPressed() {
                 // If a game is loaded, 'back' resets the emulator rather than exiting
-                bbcBreak(0);
+                onEmu(() -> bbcBreak(0));
                 setDiskInfo(null);
                 SavedGameInfo.current = null;
                 showKeyboard(KeyboardState.KEYBOARD);
@@ -400,13 +467,17 @@ public class Beebdroid extends AppCompatActivity
         	audiobuff = state.audiobuff;
             diskInfo = state.diskInfo;
             last_trigger = state.lastTrigger;
-            keyboardTextWait = state.keyboardTextWait;
-            keyboardTextEvents = state.keyboardTextEvents;
             keyboardShowing = (KeyboardState)state.keyboardShowing;
             currentController = state.currentController;
 	        bbcInit(model.mem, model.roms, audiobuff, 0);
         }
         backCallback.setEnabled(diskInfo != null);
+
+        // Start the emulator thread (paused until onResume)
+        emu = new EmulatorThread(this);
+        beebView.getHolder().addCallback(emu);
+        emu.start();
+
         setController(currentController);
         showKeyboard(keyboardShowing);
         
@@ -425,15 +496,13 @@ public class Beebdroid extends AppCompatActivity
         beebView.setOnClickListener(new OnClickListener() {
 			@Override
 			public void onClick(View v) {
-				bbcKeyEvent(BeebKeys.BBCKEY_CTRL, 0, 1);
-				bbcKeyEvent(BeebKeys.BBCKEY_SPACE, 0, 1);
-				handler.postDelayed(new Runnable() {
-					@Override
-					public void run() {
-						bbcKeyEvent(BeebKeys.BBCKEY_CTRL, 0, 0);						
-						bbcKeyEvent(BeebKeys.BBCKEY_SPACE, 0, 0);
-					}					
-				}, 50);
+				// Tap the screen = CTRL+SPACE (starts many games)
+				sendKey(BeebKeys.BBCKEY_CTRL, 0, 1);
+				sendKey(BeebKeys.BBCKEY_SPACE, 0, 1);
+				handler.postDelayed(() -> {
+					sendKey(BeebKeys.BBCKEY_CTRL, 0, 0);
+					sendKey(BeebKeys.BBCKEY_SPACE, 0, 0);
+				}, MIN_KEY_HOLD_MS);
 				hintActioned("hint_space_to_start");
 			}        	
         });
@@ -488,10 +557,13 @@ public class Beebdroid extends AppCompatActivity
         if (action.equals("com.littlefluffytoys.beebdroid.OPEN_DISK")) {
     		byte[] diskBytes = intent.getByteArrayExtra("disk_image");
     		if (diskBytes != null && diskBytes.length <= DiskImporter.MAX_DISK_BYTES) {
-    			bbcBreak(0);
-    			diskImage = ByteBuffer.allocateDirect(diskBytes.length);
-    			diskImage.put(diskBytes);
-    			bbcLoadDisc(diskImage, 1, 0);
+    			final ByteBuffer img = ByteBuffer.allocateDirect(diskBytes.length);
+    			img.put(diskBytes);
+    			diskImage = img;
+    			onEmu(() -> {
+    				bbcBreak(0);
+    				bbcLoadDisc(img, 1, 0);
+    			});
     		}
     		return;
 		}
@@ -632,8 +704,6 @@ public class Beebdroid extends AppCompatActivity
     	state.audiobuff = audiobuff;
     	state.diskInfo = diskInfo;
     	state.lastTrigger = last_trigger;
-    	state.keyboardTextWait = keyboardTextWait;
-    	state.keyboardTextEvents = keyboardTextEvents;
     	state.keyboardShowing = keyboardShowing;
     	state.currentController = currentController;
     }
@@ -662,7 +732,7 @@ public class Beebdroid extends AppCompatActivity
     @Override
     public void onResume() {
     	super.onResume();
-        handler.postDelayed(runInt50, 20);
+    	emu.setPaused(false);
         //showHint("hint_load_disks", R.string.hint_load_disks, 5);
     }
     
@@ -670,20 +740,91 @@ public class Beebdroid extends AppCompatActivity
     public void onPause() {
     	super.onPause();
     	saveState();
-        handler.removeCallbacks(runInt50);
+    	gamepad.releaseAll();
+    	emu.setPaused(true);
         cancelPendingHints();
     }
 
     @Override 
+    public void onStart() {
+    	super.onStart();
+    	requestAudioFocus();
+    }
+
+    @Override
     public void onStop() {
     	super.onStop();
-    	bbcExit();
-    	if (audio != null) {
-    		audio.stop();
-    	}
-    	playing = false;
+    	abandonAudioFocus();
+    	onEmu(() -> {
+    		if (audio != null) {
+    			audio.stop();
+    		}
+    		playing = false;
+    	});
 //    	System.exit(0); // until native lib is stable
     }
+    @Override
+    protected void onDestroy() {
+    	beebView.getHolder().removeCallback(emu);
+    	emu.shutdown();
+    	super.onDestroy();
+    }
+
+    /** Pause sound when another app takes audio focus (calls, music, etc). */
+    private final android.media.AudioManager.OnAudioFocusChangeListener focusListener = change -> {
+    	boolean mute = change == android.media.AudioManager.AUDIOFOCUS_LOSS
+    			|| change == android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+    			|| change == android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK;
+    	audioMuted = mute;
+    	if (mute) {
+    		onEmu(() -> {
+    			if (audio != null) {
+    				audio.pause();
+    				audio.flush();
+    			}
+    			playing = false;
+    		});
+    	}
+    };
+
+    private void requestAudioFocus() {
+    	android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+    	if (am == null) {
+    		return;
+    	}
+    	int result;
+    	if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    		if (audioFocusRequest == null) {
+    			audioFocusRequest = new android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN)
+    					.setAudioAttributes(new AudioAttributes.Builder()
+    							.setUsage(AudioAttributes.USAGE_GAME)
+    							.setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+    							.build())
+    					.setOnAudioFocusChangeListener(focusListener, handler)
+    					.build();
+    		}
+    		result = am.requestAudioFocus(audioFocusRequest);
+    	} else {
+    		result = am.requestAudioFocus(focusListener, android.media.AudioManager.STREAM_MUSIC,
+    				android.media.AudioManager.AUDIOFOCUS_GAIN);
+    	}
+    	audioMuted = result != android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+    }
+
+    private void abandonAudioFocus() {
+    	android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+    	if (am == null) {
+    		return;
+    	}
+    	if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    		if (audioFocusRequest != null) {
+    			am.abandonAudioFocusRequest(audioFocusRequest);
+    		}
+    	} else {
+    		am.abandonAudioFocus(focusListener);
+    	}
+    }
+
     ByteBuffer diskImage;
     
     private void onLoadDiskResult(int resultCode, Intent data) {
@@ -712,8 +853,13 @@ public class Beebdroid extends AppCompatActivity
     		break;
     		
 		case LoadDisk.ID_RESULT_RESTORE:
+			if (index < 0 || index >= SavedGameInfo.savedGames.size()) {
+				break;
+			}
 			info = SavedGameInfo.savedGames.get(index);
-			loadDisk(info.diskInfo, false);
+			if (info.diskInfo != null) {
+				loadDisk(info.diskInfo, false);
+			}
 			byte[] buffer = new byte[65*1024];
 			try {
 				FileInputStream fileIn = openFileInput(info.filename);
@@ -721,7 +867,7 @@ public class Beebdroid extends AppCompatActivity
 				din.skip(info.offsetToMachineData);
 				int cbMachine = din.readInt();
 				int cb = fileIn.read(buffer);
-				bbcDeserialize(buffer);
+				onEmu(() -> bbcDeserialize(buffer));
 				din.close();				
 				Toast.makeText(this, "Restored", Toast.LENGTH_SHORT).show();
 			}
@@ -737,26 +883,32 @@ public class Beebdroid extends AppCompatActivity
     private void loadDisk(DiskInfo diskInfo, boolean bootIt) {
 		setDiskInfo(diskInfo);
 
-		diskImage = loadFile(diskInfo.getFile());
-		if (diskImage == null) {
+		final ByteBuffer img = loadFile(diskInfo.getFile());
+		if (img == null) {
 			Toast.makeText(this, "Could not read disk image", Toast.LENGTH_SHORT).show();
 			return;
 		}
 	
 		
-		int doubleSided = DiskImporter.isDoubleSided(diskInfo.key) ? 1 : 0;
+		diskImage = img;   // keep a reference: the native code uses this buffer
+		final int doubleSided = DiskImporter.isDoubleSided(diskInfo.key) ? 1 : 0;
 
 		// Load the disc and do the disc-start stuff
 		if (!TextUtils.isEmpty(diskInfo.bootCmd)) {
-			if (bootIt) {
-				bbcBreak(0);
-			}
-    		bbcLoadDisc(diskImage, 0, doubleSided);
-			keyboardTextWait = 20;
-			doFakeKeys(diskInfo.bootCmd);
+			final boolean reset = bootIt;
+			onEmu(() -> {
+				if (reset) {
+					bbcBreak(0);
+				}
+				bbcLoadDisc(img, 0, doubleSided);
+			});
+			// Give the OS time to reset before typing the boot command
+			final String cmd = diskInfo.bootCmd;
+			handler.postDelayed(() -> typeText(cmd), 600);
 		}
 		else {
-			bbcLoadDisc(diskImage, (bootIt && TextUtils.isEmpty(diskInfo.bootCmd)) ? 1 : 0, doubleSided);
+			final int autoboot = bootIt ? 1 : 0;
+			onEmu(() -> bbcLoadDisc(img, autoboot, doubleSided));
 		}
 		
 		// Set the right controller for the disk
@@ -885,157 +1037,32 @@ public class Beebdroid extends AppCompatActivity
 	}
 	public static boolean useDpad = false;
 	
-	public static class BeebView extends SurfaceView implements SurfaceHolder.Callback {
-		
-		// Emulated display
-        static final int W = 672;
-        static final int H = 272*2;
-        static final float ASPECT = ((float)H/(float)W);
-        
-        EGL10 egl;
-        int textureId; //Bitmap screen;
-        
-    	int screenwidth;
-    	int screenheight;
-		
-	    private Rect rcSrc;
-	    private Rect rcDst;
-	    //private Paint paint;
-	    private GL10 gl;
-	    private EGLConfig config;
-	    private EGLContext ctxt;
-	    private EGLDisplay display;
-	    private EGLSurface surface;
-	    int width, height;
-	    
+	/** The BBC display. Rendering is done by EmulatorThread with EGL14. */
+	public static class BeebView extends SurfaceView {
 	    public BeebView(Context context, AttributeSet attrs) {
-	        super(context, attrs);	        
-	        getHolder().addCallback(this);
-	        //screen = Bitmap.createBitmap(W, H, Bitmap.Config.RGB_565);
-	    	rcSrc = new Rect(0,0,W, H/2);
-
+	        super(context, attrs);
 	    }
-	  
-	    private void cleanupgl() {
-            // Unbind and destroy the old EGL surface, if there is one.
-	        if (surface != null) {
-                egl.eglMakeCurrent(display, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_CONTEXT);
-                egl.eglDestroySurface(display, surface);
-                surface = null;
-            }
-	    	
-	    }
-	    public void initgl() {
-	    	cleanupgl();
-	        
-	        // Create new surface. Must succeed.
-	        surface = egl.eglCreateWindowSurface(display, config, getHolder(), null);
-	        if (null == surface) {
-	        	throw new RuntimeException("eglCreateWindowSurface");
-	        }
-	        
-	        // Bind the rendering context to the surface.
-	        if (!egl.eglMakeCurrent(display, surface, surface, ctxt)) {
-                throw new RuntimeException("eglMakeCurrent");
-            }			
-	        gl = (GL10)ctxt.getGL();
-	    	
-	    }
-	    @Override
-	    public void onMeasure(int ws, int hs) {
-	    	super.onMeasure(ws, hs);
-	    	int w = getMeasuredWidth();
-	    	int h = getMeasuredHeight();
-	    	rcDst = new Rect(0,0,w, h);//(int)(w * ASPECT));
-	    	Log.d(TAG, "beebView is " + rcDst.width() + "x" + rcDst.height());
-	    }
-
-		private static int EGL_CONTEXT_CLIENT_VERSION = 0x3098;
-
-		@Override
-		public void surfaceCreated(SurfaceHolder holder) {
-			Log.d(TAG, "surfaceCreated");
-			// Lots of stunningly tedious EGL setup. All we want is a 565 surface.
-	        egl = (EGL10) EGLContext.getEGL();
-	        display = egl.eglGetDisplay(EGL10.EGL_DEFAULT_DISPLAY);
-	        int[] version = new int[2];
-	        if(!egl.eglInitialize(display, version)) {
-	        	throw new RuntimeException("eglInitialize failed");
-		    }
-
-			int[] attrib_list = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL10.EGL_NONE };
-
-	        config = getEglConfig565(egl, display);
-
-			ctxt = egl.eglCreateContext(display, config, EGL10.EGL_NO_CONTEXT, attrib_list);
-
-	        
-		}
-
-		@Override
-		public void surfaceChanged(SurfaceHolder holder, int format, int width,	int height) {
-			Log.d(TAG, "surfaceChanged");
-			this.width = width;
-			this.height = height;
-			gl = null;
-		}
-
-		@Override
-		public void surfaceDestroyed(SurfaceHolder holder) {
-			Log.d(TAG, "surfaceDestroyed");
-			cleanupgl();
-			egl = null;
-		}
-	    
-	   /* public void blit(int wh) {
-			screenwidth = wh & 0xffff;
-			if (screenwidth<=320) screenwidth*=2;
-			screenheight = wh>>16;
-			
-			// Try to fill the display properly
-	    	//rcSrc.set(0,0,W, H);
-	    	//int adj = (W - screenwidth)/2;
-	    	//rcSrc.inset(adj, 0);
-	    	//int w = getMeasuredWidth();
-	    	//float fh = w * ASPECT;
-	    	//fh *= 1.2f + (adj/(float)W);
-	    	//rcDst.set(0,0, w, (int)fh);
-	    	
-	    	Canvas canvas = getHolder().lockCanvas();
-	        canvas.drawBitmap(screen, rcSrc, rcDst, paint);
-	        getHolder().unlockCanvasAndPost(canvas);
-	    }*/
-
-
-
 	}
+
+	/** Called by the native code on the emulator thread when a frame is drawn. */
 	public void videoCallback() {
 		fps++;
-		
-		if (use25fps && (1==(fps&1))) {
-			
+		if (emu != null) {
+			emu.swapBuffers();
 		}
-		else {
-	
-			// Swap buffers!
-			if (beebView.egl != null) {
-				beebView.egl.eglSwapBuffers(beebView.display, beebView.surface);
-			}
-		}
-		
+
 		// Update status text once per second
-		if (System.currentTimeMillis() - time_fps >=1000) {
+		long now = System.currentTimeMillis();
+		if (now - time_fps >= 1000) {
+			final int shown = fps;
 			if (tvFps != null) {
-				tvFps.setText("FPS: " + fps);
+				handler.post(() -> tvFps.setText("FPS: " + shown));
 			}
 			fps = 0;
 			skipped = 0;
-			time_fps = System.currentTimeMillis();
+			time_fps = now;
 		}
-		
 	}
-	
-
 
 	public ByteBuffer loadFile(File file) {
     	InputStream strm;
@@ -1099,6 +1126,9 @@ public class Beebdroid extends AppCompatActivity
 			s += " ";
 		}
 		Log.d(TAG, "audiocb " + s);*/
+		if (audioMuted) {
+			return;   // another app has audio focus
+		}
 		if (audio == null) {
 			// Creation failed earlier (for example straight after install);
 			// try again occasionally rather than staying silent for good.
@@ -1119,6 +1149,38 @@ public class Beebdroid extends AppCompatActivity
 	}
 	
 	
+	/** The "more" (⋮) button: everything that isn't on the keyboard. */
+	public void onMenuClicked(View v) {
+		android.widget.PopupMenu popup = new android.widget.PopupMenu(this, v);
+		popup.getMenuInflater().inflate(R.menu.main_overflow, popup.getMenu());
+		popup.setOnMenuItemClickListener(item -> {
+			int id = item.getItemId();
+			if (id == R.id.menu_load_disk) {
+				onOpenClicked(v);
+			} else if (id == R.id.menu_save_state) {
+				openLoadDisk(LoadDisk.TAB_SAVED);
+			} else if (id == R.id.menu_paste) {
+				pasteClipboard();
+			} else if (id == R.id.menu_switch_input) {
+				toggleKeyboard();
+			} else if (id == R.id.menu_ctrl_break) {
+				pressBreak(true, false);
+			} else if (id == R.id.menu_about) {
+				startActivity(new Intent(this, AboutActivity.class));
+			} else {
+				return false;
+			}
+			return true;
+		});
+		popup.show();
+	}
+
+	private void openLoadDisk(String tab) {
+		Intent intent = new Intent(this, LoadDisk.class);
+		intent.putExtra(LoadDisk.EXTRA_START_TAB, tab);
+		loadDiskLauncher.launch(intent);
+	}
+
 	public void onOpenClicked(View v) {
         Intent intent = new Intent(this, LoadDisk.class);
         intent.putExtra("startTab", 0);
@@ -1128,42 +1190,6 @@ public class Beebdroid extends AppCompatActivity
 	
 	
 	
-	
-	/*
-	 * OpenGL help
-	 */
-	private static final int EGL_OPENGL_ES2_BIT = 4;
-
-	/**
-	 * Choose an EGL config that can render GLES2 to a window. Prefers RGB565
-	 * (as the original code did) but falls back to RGB888 on devices that
-	 * no longer offer 565 configs.
-	 */
-	public static EGLConfig getEglConfig565(EGL10 egl, EGLDisplay display) {
-		int[][] candidates = {
-			{ EGL10.EGL_RED_SIZE, 5, EGL10.EGL_GREEN_SIZE, 6, EGL10.EGL_BLUE_SIZE, 5,
-			  EGL10.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL10.EGL_SURFACE_TYPE, EGL10.EGL_WINDOW_BIT, EGL10.EGL_NONE },
-			{ EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8,
-			  EGL10.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL10.EGL_SURFACE_TYPE, EGL10.EGL_WINDOW_BIT, EGL10.EGL_NONE },
-		};
-		for (int[] attribs : candidates) {
-			EGLConfig[] configs = new EGLConfig[16];
-			int[] num = new int[1];
-			if (egl.eglChooseConfig(display, attribs, configs, configs.length, num) && num[0] > 0) {
-				// eglChooseConfig sorts larger colour depths first, so look for an exact match
-				int[] v = new int[1];
-				for (int i = 0; i < num[0]; i++) {
-					egl.eglGetConfigAttrib(display, configs[i], EGL10.EGL_RED_SIZE, v);
-					if (v[0] == attribs[1]) {
-						return configs[i];
-					}
-				}
-				return configs[0];
-			}
-		}
-		throw new RuntimeException("No suitable EGL config");
-	}
-
 	
 	String hintID;
 	int hintResourceID;
@@ -1218,7 +1244,8 @@ public class Beebdroid extends AppCompatActivity
 				pc_triggers[i] = controllerInfo.triggers.get(i).pc_trigger;
 			}
 		}
-		bbcSetTriggers(pc_triggers);
+		final short[] t = pc_triggers;
+		onEmu(() -> bbcSetTriggers(t));
 		last_trigger = 0;
 	}
 	

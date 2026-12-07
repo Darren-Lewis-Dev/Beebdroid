@@ -18,7 +18,6 @@ import android.content.Intent;
 import android.graphics.drawable.BitmapDrawable;
 import android.net.Uri;
 import android.os.Bundle;
-import androidx.fragment.app.FragmentTabHost;
 import androidx.fragment.app.ListFragment;
 import androidx.appcompat.app.AppCompatActivity;
 import android.text.TextUtils;
@@ -50,7 +49,12 @@ public class LoadDisk extends AppCompatActivity {
 	public static final int ID_RESULT_SAVE = 102;
 	public static final int ID_RESULT_RESTORE = 103;
 	
-	protected FragmentTabHost mTabHost;
+	public static final String EXTRA_START_TAB = "startTab";
+	public static final String TAB_GAMES = "games";
+	public static final String TAB_LOCAL = "local";
+	public static final String TAB_SAVED = "saved";
+	private static final String STATE_TAB = "tab";
+	private String currentTab;
 
     public static class GamesListFragment extends ListFragment {
         public GamesListFragment() {
@@ -230,35 +234,54 @@ public class LoadDisk extends AppCompatActivity {
 	protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_loaddisk);
-        mTabHost = (FragmentTabHost) findViewById(android.R.id.tabhost);
-        //mTabHost.setup();
-        mTabHost.setup(this, getSupportFragmentManager(), android.R.id.tabcontent);
-        //mTabHost.setOnTabChangedListener(this);
-        //setupTab("Recent", installedAdapter, R.layout.listview, onInstalledItemClickListener);
-        //setupTab("Online", onlineAdapter, R.layout.listview_online, onOnlineItemClickListener);
-		//setupTab("Local", localAdapter, R.layout.listview, onInstalledItemClickListener);
-
-        ListFragment frag;
-
-        mTabHost.addTab(
-                mTabHost.newTabSpec("games").setIndicator("Games", null),
-                GamesListFragment.class, null);
-
-        mTabHost.addTab(
-                mTabHost.newTabSpec("local").setIndicator("Local", null),
-                LocalDiskFragment.class, null);
-
-        //TabSpec spec = mTabHost.newTabSpec(tag);
-
-
-        //setupTab("Saved", savedAdapter, R.layout.listview, onSaveItemClickListener);
-        //int tab = getIntent().getIntExtra("startTab", 0);
-       // mTabHost.setCurrentTab(tab);
         if (SavedGameInfo.savedGames == null) {
         	SavedGameInfo.init(this);
         }
-     
+
+        findViewById(R.id.tab_games).setOnClickListener(v -> showTab(TAB_GAMES));
+        findViewById(R.id.tab_local).setOnClickListener(v -> showTab(TAB_LOCAL));
+        findViewById(R.id.tab_saved).setOnClickListener(v -> showTab(TAB_SAVED));
+
+        String tab = (savedInstanceState != null) ? savedInstanceState.getString(STATE_TAB) : null;
+        if (tab == null) {
+        	tab = getIntent().getStringExtra(EXTRA_START_TAB);
+        }
+        showTab(tab != null ? tab : TAB_GAMES);
 	}
+
+	@Override
+	protected void onSaveInstanceState(Bundle out) {
+		super.onSaveInstanceState(out);
+		out.putString(STATE_TAB, currentTab);
+	}
+
+	/** Shows one of the tabs; fragments are kept (hidden) once created. */
+	private void showTab(String tab) {
+		currentTab = tab;
+		findViewById(R.id.tab_games).setSelected(TAB_GAMES.equals(tab));
+		findViewById(R.id.tab_local).setSelected(TAB_LOCAL.equals(tab));
+		findViewById(R.id.tab_saved).setSelected(TAB_SAVED.equals(tab));
+
+		androidx.fragment.app.FragmentManager fm = getSupportFragmentManager();
+		androidx.fragment.app.FragmentTransaction ft = fm.beginTransaction();
+		for (String t : new String[] {TAB_GAMES, TAB_LOCAL, TAB_SAVED}) {
+			Fragment f = fm.findFragmentByTag(t);
+			if (t.equals(tab)) {
+				if (f == null) {
+					f = TAB_GAMES.equals(t) ? new GamesListFragment()
+							: TAB_LOCAL.equals(t) ? new LocalDiskFragment()
+							: new SavedGamesFragment();
+					ft.add(R.id.tab_content, f, t);
+				} else {
+					ft.show(f);
+				}
+			} else if (f != null) {
+				ft.hide(f);
+			}
+		}
+		ft.commit();
+	}
+
 
 	public static DiskInfo selectedDisk;
 	
@@ -266,103 +289,108 @@ public class LoadDisk extends AppCompatActivity {
 
 	
 	/*
-	 * SAVED GAMES ADAPTER
+	 * "Saved" tab: save states with thumbnails.
+	 * Tap a state to show its Restore / Overwrite buttons; long-press to delete.
 	 */
-	BaseAdapter savedAdapter = new BaseAdapter() {
-		
-		@Override
-		public int getCount() {
-			return SavedGameInfo.savedGames.size() + 1;
-		}
-		@Override
-		public Object getItem(int position) {
-			return null;
-		}
-	
-		@Override
-		public long getItemId(int position) {
-			return position;
-		}
-	
-		@Override
-		public View getView(int position, View view, ViewGroup parent) {
-			if (position == 0) {
-				return getLayoutInflater().inflate(R.layout.listitem_add_new_saved_game, null);
-			}
-			position--;
-			SavedGameInfo info = SavedGameInfo.savedGames.get(position);
-			if (view == null || view.getTag()==null) {
-				view = getLayoutInflater().inflate(R.layout.listitem_savedgame, null);
-			}
-			view.setTag(position);
-			
-			ImageView img = (ImageView)view.findViewById(R.id.image);
-			img.setBackgroundDrawable(new BitmapDrawable(info.thumbnail));
-			//img.setImageBitmap(info.thumbnail);
-			
-			Utils.setText(view, R.id.title, (info.diskInfo==null)? "No disk" : info.diskInfo.title);
-			Utils.setText(view, R.id.age, Utils.age(info.timestamp) + " ");
-	
-			// Expand load/save buttons area
-			View buttons = view.findViewById(R.id.buttons);
-			if (info.equals(SavedGameInfo.current)) {
-				buttons.setVisibility(View.VISIBLE);
-				view.setBackgroundColor(0xffd0d0ff);
-				buttons.findViewById(R.id.btnRestore).setTag(position);
-				buttons.findViewById(R.id.btnOverwrite).setTag(position);
-			}
-			else {
-				buttons.setVisibility(View.GONE);	
-				view.setBackgroundDrawable(null);
-			}
-			return view;
-		}
-		
-	};
+	public static class SavedGamesFragment extends ListFragment {
+		private int selected = -1;
 
-	
-	OnItemClickListener onOnlineItemClickListener = new OnItemClickListener() {
+		private final BaseAdapter adapter = new BaseAdapter() {
+			@Override
+			public int getCount() {
+				return SavedGameInfo.savedGames.size() + 1;
+			}
+
+			@Override
+			public Object getItem(int position) {
+				return null;
+			}
+
+			@Override
+			public long getItemId(int position) {
+				return position;
+			}
+
+			@Override
+			public int getViewTypeCount() {
+				return 2;
+			}
+
+			@Override
+			public int getItemViewType(int position) {
+				return position == 0 ? 0 : 1;
+			}
+
+			@Override
+			public View getView(int position, View view, ViewGroup parent) {
+				if (position == 0) {
+					if (view == null) {
+						view = getLayoutInflater().inflate(R.layout.listitem_add_new_saved_game, parent, false);
+					}
+					Utils.setText(view, R.id.title, getString(R.string.save_new_state));
+					return view;
+				}
+				int index = position - 1;
+				SavedGameInfo info = SavedGameInfo.savedGames.get(index);
+				if (view == null) {
+					view = getLayoutInflater().inflate(R.layout.listitem_savedgame, parent, false);
+				}
+				ImageView img = view.findViewById(R.id.image);
+				img.setImageBitmap(info.thumbnail);
+				Utils.setText(view, R.id.title, (info.diskInfo == null) ? getString(R.string.no_disk) : info.diskInfo.title);
+				Utils.setText(view, R.id.age, Utils.age(info.timestamp) + " ");
+
+				View buttons = view.findViewById(R.id.buttons);
+				boolean expanded = (index == selected);
+				buttons.setVisibility(expanded ? View.VISIBLE : View.GONE);
+				view.setBackgroundColor(expanded ? 0xffd0d0ff : 0x00000000);
+				buttons.findViewById(R.id.btnRestore).setTag(index);
+				buttons.findViewById(R.id.btnOverwrite).setTag(index);
+				return view;
+			}
+		};
+
 		@Override
-		public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+		public void onViewCreated(View view, Bundle savedInstanceState) {
+			super.onViewCreated(view, savedInstanceState);
+			setListAdapter(adapter);
+			getListView().setOnItemLongClickListener((parent, v, position, id) -> {
+				if (position == 0) {
+					return false;
+				}
+				final int index = position - 1;
+				new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+						.setMessage(R.string.delete_saved_state)
+						.setPositiveButton(R.string.delete, (d, w) -> {
+							SavedGameInfo.delete(requireContext(), index);
+							selected = -1;
+							adapter.notifyDataSetChanged();
+						})
+						.setNegativeButton(R.string.cancel, null)
+						.show();
+				return true;
+			});
 		}
-	};
-	OnItemClickListener onSaveItemClickListener = new OnItemClickListener() {
+
 		@Override
-        public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-            if (position == 0) {
-				doSave(-1);
+		public void onListItemClick(ListView l, View v, int position, long id) {
+			if (position == 0) {
+				((LoadDisk) requireActivity()).doSave(-1);
 				return;
 			}
-			doRestore(position - 1);		
+			int index = position - 1;
+			selected = (selected == index) ? -1 : index;
+			adapter.notifyDataSetChanged();
 		}
-	};
-	
-
-	
-
-	
-	//
-	// Saved states
-	//
-	/*@Override
-	public void onCreateContextMenu(ContextMenu menu, View v, ContextMenu.ContextMenuInfo menuInfo) {
-		menu.add(0, ID_DELETE, 0, "Delete");
 	}
-	@Override
-	public boolean onContextItemSelected (MenuItem item) {
-		AdapterView.AdapterContextMenuInfo info = (AdapterView.AdapterContextMenuInfo)item.getMenuInfo();
-		SavedGameInfo.delete(this, info.position-1);
-		adapter.notifyDataSetChanged();
-		return true;
-	}*/
-	
+
 	public void onOverwriteClicked(View view) {
 		doSave((Integer)view.getTag());
 	}
 	public void onRestoreClicked(View view) {
 		doRestore((Integer)view.getTag());
 	}
-	private void doSave(int index) {
+	void doSave(int index) {
 		Intent data = new Intent();
 		data.putExtra("index", index);
 		setResult(ID_RESULT_SAVE, data);

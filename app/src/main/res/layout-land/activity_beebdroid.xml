@@ -53,6 +53,20 @@
 	android:src="@drawable/save"
 	android:onClick="onOpenClicked"
 	android:layout_alignParentRight="true"
+	android:contentDescription="@string/menu_load_disk"
+/>
+
+<ImageView
+	android:id="@+id/btnMenu"
+	android:layout_width="48dp"
+	android:layout_height="48dp"
+	android:layout_below="@id/btnSave"
+	android:layout_alignParentRight="true"
+	android:background="@drawable/tab"
+	android:scaleType="centerInside"
+	android:src="@drawable/ic_more_vert"
+	android:onClick="onMenuClicked"
+	android:contentDescription="@string/menu_more"
 />
 
 

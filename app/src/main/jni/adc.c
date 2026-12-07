@@ -36,26 +36,18 @@ void writeadc(uint16_t addr, uint8_t val)
         }
 }
 
+/* Analogue joystick positions, 0..0xFFFF per ADC channel (0 = joystick 1 X,
+ * 1 = joystick 1 Y, 2/3 = joystick 2). As on a real BBC, left/up is high. */
+int joyaxis[4] = {0x8000, 0x8000, 0x8000, 0x8000};
+
 void polladc()
 {
-	/*
-        uint32_t val;
-        joy1x=joy1y=0;
-        switch (adcstatus&3)
-        {
-                case 0: val=(128-joy[0].stick[0].axis[0].pos)*256; break;
-                case 1: val=(128-joy[0].stick[0].axis[1].pos)*256; break;
-                case 2: val=(128-joy[1].stick[0].axis[0].pos)*256; break;
-                case 3: val=(128-joy[1].stick[0].axis[1].pos)*256; break;
-        }
-        if (val>0xFFFF) val=0xFFFF;
-        if (val<0)      val=0;
-        adcstatus=(adcstatus&0xF)|0x40; //Not busy, conversion complete
+        uint32_t val = joyaxis[adcstatus & 3] & 0xFFFF;
+        adcstatus=(adcstatus&0xF)|0x40; /*Not busy, conversion complete*/
         adcstatus|=(val&0xC000)>>10;
         adchigh=val>>8;
         adclow=val&0xFF;
-        syscb1();
-        */
+        syscb1();                       /*End of conversion interrupt*/
 }
 
 void initadc()

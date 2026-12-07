@@ -25,32 +25,8 @@ int FEslowdown[8]={1,0,1,1,0,0,1,0};
 static int s_logflag = 0;
 FILE* s_file = NULL;
 
-void LOGF(char* format, ...) {
-	/*char buff[256];
-	va_list args;
-	va_start (args, format);
-	vsprintf (buff,format, args);
-
-  	if (!s_file) {
-#ifdef _ARM_
-		s_file = fopen("/sdcard/6502_arm.log","w+");
-#else
-		s_file = fopen("/sdcard/6502_x86.log","w+");
-#endif
-	}
-
-    if (s_file) {
-        fputs(buff, s_file);
-        fflush(s_file);
-        //fclose(file);
-    } else {
-    	LOGI("Oops! Cant log!");
-    	//LOGI("%s", buff);
-    }
-    va_end (args);
-*/
-
-}
+/* Debug trace hook, compiled out (was an empty function called on every I/O access) */
+#define LOGF(...) ((void)0)
 void log_cpu(M6502* cpu) {
 
 	/*char buff[256];

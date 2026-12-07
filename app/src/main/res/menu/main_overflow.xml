@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/menu_load_disk" android:title="@string/menu_load_disk" />
+    <item android:id="@+id/menu_save_state" android:title="@string/menu_save_state" />
+    <item android:id="@+id/menu_paste" android:title="@string/menu_paste" />
+    <item android:id="@+id/menu_switch_input" android:title="@string/button_switch_keyboard" />
+    <item android:id="@+id/menu_ctrl_break" android:title="@string/menu_ctrl_break" />
+    <item android:id="@+id/menu_about" android:title="@string/button_about" />
+</menu>

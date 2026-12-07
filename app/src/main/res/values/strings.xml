@@ -25,4 +25,18 @@
     <string name="button_about">About</string>
     <string name="local_disk_explanation">Load a BBC Micro disk image (.ssd, .dsd or a .zip containing one) from this device or a cloud drive.</string>
     <string name="local_disk_choose">Choose disk image…</string>
+    <string name="menu_more">More options</string>
+    <string name="menu_load_disk">Load disk</string>
+    <string name="menu_save_state">Save / restore state</string>
+    <string name="menu_paste">Paste text</string>
+    <string name="menu_ctrl_break">Reset (CTRL+BREAK)</string>
+    <string name="tab_games">Games</string>
+    <string name="tab_local">Local</string>
+    <string name="tab_saved">Saved</string>
+    <string name="close">Close</string>
+    <string name="save_new_state">Save current state</string>
+    <string name="no_disk">No disk</string>
+    <string name="delete_saved_state">Delete this saved state?</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
 </resources>

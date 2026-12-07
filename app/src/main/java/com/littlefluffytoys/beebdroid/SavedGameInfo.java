@@ -141,7 +141,7 @@ public class SavedGameInfo {
 		int thumbWidth = (int)Beebdroid.dp(160);
 		int thumbHeight = (int)Beebdroid.dp(128);
 		Bitmap bmp = Bitmap.createBitmap(800, 600, Bitmap.Config.RGB_565);
-    	int dims = beebdroid.bbcGetThumbnail(bmp);
+    	int dims = beebdroid.getThumbnail(bmp);
 		thumbnail = Bitmap.createBitmap(thumbWidth, thumbHeight, Config.ARGB_8888);
 		Canvas canvas = new Canvas(thumbnail);
 		Paint paint = new Paint();
@@ -164,7 +164,7 @@ public class SavedGameInfo {
 		// thread-safe), then compress the thumbnail and write the file on a
 		// background thread.
 		final byte[] machine = new byte[65*1024];
-		final int cbMachine = beebdroid.bbcSerialize(machine);
+		final int cbMachine = beebdroid.serializeMachine(machine);
 		final String diskName = (diskInfo==null) ? "" : diskInfo.key;
 		final Bitmap thumb = thumbnail;
 		final File file = new File(beebdroid.getFilesDir(), filename);

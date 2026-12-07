@@ -1,11 +1,8 @@
 package com.littlefluffytoys.beebdroid;
 
 import java.nio.ByteBuffer;
-import java.util.ArrayList;
-import java.util.List;
 
 import android.media.AudioTrack;
-import android.view.KeyEvent;
 
 import androidx.lifecycle.ViewModel;
 
@@ -21,8 +18,6 @@ public class EmulatorState extends ViewModel {
 	ByteBuffer audiobuff;
 	DiskInfo diskInfo;
 	int lastTrigger;
-	int keyboardTextWait;
-	List<KeyEvent> keyboardTextEvents = new ArrayList<KeyEvent>();
 	Object keyboardShowing;
 	ControllerInfo currentController;
 

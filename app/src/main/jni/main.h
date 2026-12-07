@@ -38,6 +38,8 @@ BITMAP *create_bitmap(int width, int height);
 #define  LOG_TAG    "beebdroid"
 #define  LOGI(...)  __android_log_print(ANDROID_LOG_INFO,LOG_TAG,__VA_ARGS__)
 #define  LOGE(...)  __android_log_print(ANDROID_LOG_ERROR,LOG_TAG,__VA_ARGS__)
+/* Verbose per-sector / per-access logging, compiled out */
+#define  LOGV(...)  ((void)0)
 
 
 void blit_to_screen(int source_x, int source_y, int width, int height);
@@ -184,6 +186,8 @@ void closedisc(int drive);
 void givealbuffer(int16_t *buf, int pos, int cb);
 void writesound(uint8_t data);
 void polladc();
+void syscb1();
+extern int joyaxis[4];
 void vblankint();
 void vblankintlow();
 void latchpen();

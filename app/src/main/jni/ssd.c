@@ -82,7 +82,7 @@ void ssd_close(int drive)
 void ssd_seek(int drive, int track)
 {
         if (!ssdf[drive].img) return;
-        LOGI("ssd_seek :%i to %i\n",drive,track);
+        LOGV("ssd_seek :%i to %i\n",drive,track);
         ssdtrackc[drive]=track;
         if (dsd[drive])
         {
@@ -97,7 +97,7 @@ void ssd_seek(int drive, int track)
         	ssdf[drive].pos = track*10*256; //fseek(ssdf[drive],track*10*256,SEEK_SET);
         	int cb = 10*256;
         	cb = min(cb, ssdf[drive].cb-ssdf[drive].pos);
-        	LOGI("cb=%d pos=%d drive.cb=%d", cb, ssdf[drive].pos, ssdf[drive].cb);
+        	LOGV("cb=%d pos=%d drive.cb=%d", cb, ssdf[drive].pos, ssdf[drive].cb);
         	memcpy(trackinfo[drive][0], ssdf[drive].img+ssdf[drive].pos, cb);    //fread(trackinfo[drive][0],10*256,1,ssdf[drive]);
         	ssdf[drive].pos += cb;
         }
@@ -132,7 +132,7 @@ void ssd_readsector(int drive, int sector, int track, int side, int density)
         ssdtrack=track;
         ssdside=side;
         ssddrive=drive;
-        LOGI("ssd_readsector  %i %i %i %i\n",drive,side,track,sector);
+        LOGV("ssd_readsector  %i %i %i %i\n",drive,side,track,sector);
         
         if (!ssdf[drive].img || (side && !dsd[drive]) || density || track!=ssdtrackc[drive])
         {
@@ -151,7 +151,7 @@ void ssd_writesector(int drive, int sector, int track, int side, int density)
         ssdtrack=track;
         ssdside=side;
         ssddrive=drive;
-        LOGI("ssd_writesector %i %i %i %i\n",drive,side,track,sector);
+        LOGV("ssd_writesector %i %i %i %i\n",drive,side,track,sector);
         
         if (!ssdf[drive].img || (side && !dsd[drive]) || density || track!=ssdtrackc[drive])
         {
