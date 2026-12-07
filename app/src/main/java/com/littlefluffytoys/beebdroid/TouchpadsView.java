@@ -20,25 +20,25 @@ import android.view.View;
 
 
 public class TouchpadsView extends View {
-	
-	
-	
+
+
+
 	public void defaultOnKeyPressed(Key key, boolean pressed) {
 	}
-	
+
 	public static interface KeyListener {
 		public void onKeyPressed(boolean pressed);
 	}
-	
+
 	public class Key {
-    	String label, labelTop;
-    	int flags;
-    	float layout_width;
-    	float layout_weight;
-    	int scancode;
-    	boolean pressed;
-    	RectF bounds;
-    	KeyListener listener;
+		String label, labelTop;
+		int flags;
+		float layout_width;
+		float layout_weight;
+		int scancode;
+		boolean pressed;
+		RectF bounds;
+		KeyListener listener;
 		public void press(boolean pressed) {
 			if (listener == null) {
 				defaultOnKeyPressed(this, pressed);
@@ -48,13 +48,13 @@ public class TouchpadsView extends View {
 			}
 			this.pressed = pressed;
 		}
-    }
-	
-	
+	}
+
+
 	public ArrayList<Key> allkeys = new ArrayList<Key>();
 	public boolean shiftPressed;
-	
-	
+
+
 	public Beebdroid beebdroid;
 	private Drawable padDrawable, padDrawableFn, padDrawableHilite;
 	private Paint paint, paintBig, paintTiny;
@@ -84,37 +84,37 @@ public class TouchpadsView extends View {
 		paintBig.setTextSize(30);
 		paintBig.setTextAlign(Align.CENTER);
 	}
-		
-	
+
+
 	private Key[] pressedPads = {null,null,null,null};
 
-	
+
 	private void dumpEvent(MotionEvent event) {
 	   String names[] = { "DOWN" , "UP" , "MOVE" , "CANCEL" , "OUTSIDE" ,
-	      "POINTER_DOWN" , "POINTER_UP" , "7?" , "8?" , "9?" };
+		  "POINTER_DOWN" , "POINTER_UP" , "7?" , "8?" , "9?" };
 	   StringBuilder sb = new StringBuilder();
 	   int action = event.getAction();
 	   int actionCode = action & MotionEvent.ACTION_MASK;
 	   sb.append("event ACTION_" ).append(names[actionCode]);
 	   if (actionCode == MotionEvent.ACTION_POINTER_DOWN
-	         || actionCode == MotionEvent.ACTION_POINTER_UP) {
-	      sb.append("(pid " ).append(
-	      action >> MotionEvent.ACTION_POINTER_ID_SHIFT);
-	      sb.append(")" );
+			 || actionCode == MotionEvent.ACTION_POINTER_UP) {
+		  sb.append("(pid " ).append(
+		  action >> MotionEvent.ACTION_POINTER_ID_SHIFT);
+		  sb.append(")" );
 	   }
 	   sb.append("[" );
 	   for (int i = 0; i < event.getPointerCount(); i++) {
-	      sb.append("#" ).append(i);
-	      sb.append("(pid " ).append(event.getPointerId(i));
-	      sb.append(")=" ).append((int) event.getX(i));
-	      sb.append("," ).append((int) event.getY(i));
-	      if (i + 1 < event.getPointerCount())
-	         sb.append(";" );
+		  sb.append("#" ).append(i);
+		  sb.append("(pid " ).append(event.getPointerId(i));
+		  sb.append(")=" ).append((int) event.getX(i));
+		  sb.append("," ).append((int) event.getY(i));
+		  if (i + 1 < event.getPointerCount())
+			 sb.append(";" );
 	   }
 	   sb.append("]" );
 	   Log.d("Touch", sb.toString());
 	}
-	
+
 	private Key hitTest(int x, int y) {
 		for (Key key : allkeys) {
 			if (key.bounds.contains(x, y)) {
@@ -126,13 +126,13 @@ public class TouchpadsView extends View {
 
 	@Override public boolean onTouchEvent(MotionEvent event) {
 		//dumpEvent(event);
-		
+
 		int action = event.getAction();
 		int actionCode = event.getActionMasked(); // action & MotionEvent.ACTION_MASK;
 		int pid = -1;
 		Key touchedPad, prevPad;
-		
-		
+
+
 		switch (actionCode) {
 		case MotionEvent.ACTION_DOWN:
 			pid = 0; //event.getPointerId(0);
@@ -160,7 +160,7 @@ public class TouchpadsView extends View {
 				return true;
 			}
 			break;
-			
+
 		case MotionEvent.ACTION_UP:
 			pid = event.getPointerId(0);
 		//	Log.d("Touch", "ACTION_UP " + pid);
@@ -185,15 +185,15 @@ public class TouchpadsView extends View {
 			}
 			pressedPads[pid] = null;
 			break;
-			
+
 		case MotionEvent.ACTION_MOVE:
-			
+
 			for (int i = 0; i < event.getPointerCount(); i++) {
 				pid = event.getPointerId(i);
 				if (pid >=4) continue;
 				prevPad = pressedPads[pid];
 				touchedPad = hitTest((int)event.getX(i), (int)event.getY(i));
-			
+
 				// If nothing changed, nothing to do
 				if (prevPad==null && touchedPad==null) {
 					continue;
@@ -203,7 +203,7 @@ public class TouchpadsView extends View {
 						continue;
 					}
 				}
-				
+
 				// Moved into a new pad OR out of one we were in before
 				if (prevPad!=null) { 
 					beebdroid.bbcKey(prevPad.scancode, 0, 0);
@@ -220,41 +220,41 @@ public class TouchpadsView extends View {
 				pressedPads[pid] = touchedPad;
 			}
 			break;
-				
+
 		}
 		return true;
 	}
-	
-	
-    @Override 
-    protected void onDraw(Canvas canvas) {
-    	for (Key key : allkeys) {
-    		Drawable d = key.pressed?padDrawableHilite:padDrawable;
-    		if (0 != (key.flags & 1)) {
-    			d = padDrawableFn;
-    		}
-    		d.setBounds((int)key.bounds.left, (int)key.bounds.top, (int)key.bounds.right, (int)key.bounds.bottom);
-    		d.draw(canvas);
-    		float y = key.bounds.centerY();
-    		if (key.labelTop != null) {
-    			if (shiftPressed) {
-	    			y-=Beebdroid.dp(4);
-	    	 		canvas.drawText(key.labelTop, key.bounds.centerX(), y, paint);
-	    			y+=Beebdroid.dp(12);
-	       			canvas.drawText(key.label, key.bounds.centerX(), y, paintTiny);    				
-    			}
-    			else {
-	    			y-=Beebdroid.dp(8);
-	    	 		canvas.drawText(key.labelTop, key.bounds.centerX(), y, paintTiny);
-	    			y+=Beebdroid.dp(13);
-	       			canvas.drawText(key.label, key.bounds.centerX(), y, paint);
-    			}
-    		}
-    		else {
-    			canvas.drawText(key.label, key.bounds.centerX(), y, key.label.length() > 1 ? paintTiny : paint);
-    		}
-    	}
-    }		
+
+
+	@Override 
+	protected void onDraw(Canvas canvas) {
+		for (Key key : allkeys) {
+			Drawable d = key.pressed?padDrawableHilite:padDrawable;
+			if (0 != (key.flags & 1)) {
+				d = padDrawableFn;
+			}
+			d.setBounds((int)key.bounds.left, (int)key.bounds.top, (int)key.bounds.right, (int)key.bounds.bottom);
+			d.draw(canvas);
+			float y = key.bounds.centerY();
+			if (key.labelTop != null) {
+				if (shiftPressed) {
+					y-=Beebdroid.dp(4);
+					canvas.drawText(key.labelTop, key.bounds.centerX(), y, paint);
+					y+=Beebdroid.dp(12);
+					canvas.drawText(key.label, key.bounds.centerX(), y, paintTiny);    				
+				}
+				else {
+					y-=Beebdroid.dp(8);
+					canvas.drawText(key.labelTop, key.bounds.centerX(), y, paintTiny);
+					y+=Beebdroid.dp(13);
+					canvas.drawText(key.label, key.bounds.centerX(), y, paint);
+				}
+			}
+			else {
+				canvas.drawText(key.label, key.bounds.centerX(), y, key.label.length() > 1 ? paintTiny : paint);
+			}
+		}
+	}		
 }
 
 
