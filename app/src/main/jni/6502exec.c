@@ -31,6 +31,9 @@
 
 #define CYCLES_PER_CALL 40000
 
+/* 1 = CMOS 65C02 / 65SC12 (BBC Master), 0 = NMOS 6502 */
+int cpu_65c02 = 0;
+
 typedef int (*FN)(M6502*);
 extern FN fns[];
 
@@ -127,6 +130,7 @@ static void op_adc(M6502* c, uint8_t v) {
 		setflag(c, FLAG_C, r >= 0x100);
 		setflag(c, FLAG_Z, bin == 0);
 		c->a = (uint8_t)r;
+		if (cpu_65c02) zn(c, c->a);            /* 65C02: flags from the BCD result */
 	}
 }
 
@@ -145,6 +149,7 @@ static void op_sbc(M6502* c, uint8_t v) {
 		int d = (c->a & 0xF0) - (v & 0xF0) + al;
 		if (d < 0) d -= 0x60;
 		c->a = (uint8_t)d;
+		if (cpu_65c02) zn(c, c->a);
 	}
 }
 
@@ -233,6 +238,95 @@ static inline uint8_t op_dec(M6502* c, uint8_t v) {
 	} \
 }
 
+/*
+ * 65C02 / 65SC12 (BBC Master): opcodes that differ from the NMOS 6502.
+ * Returns the cycle count, or -1 if the opcode behaves as on the NMOS part.
+ * The Master's 65SC12 has no Rockwell bit instructions (RMB/SMB/BBR/BBS)
+ * and no WDC WAI/STP; those opcodes are NOPs.
+ */
+static int exec_65c02_op(M6502* c, uint8_t op, int* latch_done)
+{
+	uint16_t ea;
+	int pen = 0;
+	int cyc = -1;
+	switch (op) {
+	/* (zp) addressing */
+	case 0x12: case 0x32: case 0x52: case 0x72: case 0x92: case 0xB2: case 0xD2: case 0xF2:
+		ea = zpword(c, fetch8(c));
+		if (op == 0x92) {
+			wr(c, ea, c->a);
+		} else {
+			uint8_t v = rd(c, ea);
+			switch (op) {
+			case 0x12: c->a |= v; zn(c, c->a); break;
+			case 0x32: c->a &= v; zn(c, c->a); break;
+			case 0x52: c->a ^= v; zn(c, c->a); break;
+			case 0x72: op_adc(c, v); break;
+			case 0xB2: c->a = v; zn(c, c->a); break;
+			case 0xD2: op_cmp(c, c->a, v); break;
+			case 0xF2: op_sbc(c, v); break;
+			}
+		}
+		return 5;
+	case 0x80: BRANCH(1); return cyc;                       /* BRA */
+	case 0x04: case 0x0C: case 0x14: case 0x1C: {           /* TSB / TRB */
+		ea = (op & 0x08) ? am_abs(c) : am_zp(c);
+		uint8_t v = rd(c, ea);
+		setflag(c, FLAG_Z, (c->a & v) == 0);
+		wr(c, ea, (op & 0x10) ? (uint8_t)(v & ~c->a) : (uint8_t)(v | c->a));
+		return (op & 0x08) ? 6 : 5;
+	}
+	case 0x1A: c->a++; zn(c, c->a); return 2;               /* INC A */
+	case 0x3A: c->a--; zn(c, c->a); return 2;               /* DEC A */
+	case 0x34: op_bit(c, rd(c, am_zpx(c))); return 4;       /* BIT zp,x */
+	case 0x3C: op_bit(c, rd(c, am_absi(c, c->x, &pen))); return 4 + pen;
+	case 0x89:                                              /* BIT imm: Z only */
+		setflag(c, FLAG_Z, (c->a & fetch8(c)) == 0);
+		return 2;
+	case 0x5A: push8(c, c->y); return 3;                    /* PHY */
+	case 0x7A: c->y = pull8(c); zn(c, c->y); return 4;      /* PLY */
+	case 0xDA: push8(c, c->x); return 3;                    /* PHX */
+	case 0xFA: c->x = pull8(c); zn(c, c->x); return 4;      /* PLX */
+	case 0x64: wr(c, am_zp(c), 0); return 3;                /* STZ */
+	case 0x74: wr(c, am_zpx(c), 0); return 4;
+	case 0x9C: wr(c, am_abs(c), 0); return 4;
+	case 0x9E: wr(c, am_absi(c, c->x, &pen), 0); return 5;
+	case 0x6C: {                                            /* JMP (abs), no page bug */
+		uint16_t ptr = fetch16(c);
+		c->pc = rd(c, ptr) | ((uint16_t)rd(c, (uint16_t)(ptr + 1)) << 8);
+		return 6;
+	}
+	case 0x7C: {                                            /* JMP (abs,x) */
+		uint16_t ptr = (uint16_t)(fetch16(c) + c->x);
+		c->pc = rd(c, ptr) | ((uint16_t)rd(c, (uint16_t)(ptr + 1)) << 8);
+		return 6;
+	}
+	case 0x00:                                              /* BRK clears D */
+		c->pc++;
+		push8(c, c->pc >> 8);
+		push8(c, c->pc & 0xFF);
+		push8(c, c->p | 0x30);
+		c->pc = c->mem[0xFFFE] | ((uint16_t)c->mem[0xFFFF] << 8);
+		c->p |= FLAG_I;
+		c->p &= ~FLAG_D;
+		c->takeint = 0;
+		*latch_done = 1;
+		return 7;
+	/* NOPs where the NMOS part had undocumented or halting opcodes */
+	case 0x02: case 0x22: case 0x42: case 0x62: case 0x82: case 0xC2: case 0xE2:
+		c->pc++; return 2;
+	case 0x44: c->pc++; return 3;
+	case 0x54: case 0xD4: case 0xF4: c->pc++; return 4;
+	case 0x5C: c->pc += 2; return 8;
+	case 0xDC: case 0xFC: c->pc += 2; return 4;
+	default:
+		if ((op & 0x0F) == 0x03 || (op & 0x0F) == 0x07 || (op & 0x0F) == 0x0B || (op & 0x0F) == 0x0F) {
+			return 1;                                       /* 1-byte, 1-cycle NOPs */
+		}
+		return -1;
+	}
+}
+
 /* Interrupt latch, as the original cores calculate it. */
 #define CALC_TAKEINT() (c->takeint = (c->interrupt && !(c->p & FLAG_I)))
 
@@ -259,6 +353,10 @@ void exec6502(void)
 		int pen = 0;
 		int cyc;
 		int latch_done = 0;   /* opcode already updated takeint */
+
+		if (cpu_65c02 && (cyc = exec_65c02_op(c, op, &latch_done)) >= 0) {
+			goto executed;
+		}
 
 		switch (op) {
 
@@ -441,6 +539,7 @@ void exec6502(void)
 		}
 		}
 
+	executed:
 		if (!latch_done) CALC_TAKEINT();
 
 		/* Interrupts: NMI has priority over IRQ */
@@ -458,6 +557,7 @@ void exec6502(void)
 			push8(c, (c->p | 0x20) & ~0x10);
 			c->pc = c->mem[vector] | ((uint16_t)c->mem[vector + 1] << 8);
 			c->p |= FLAG_I;
+			if (cpu_65c02) c->p &= ~FLAG_D;     /* 65C02 clears D on interrupts */
 			cyc += 7;
 		}
 		c->interrupt &= ~128;

@@ -8,6 +8,7 @@
 #include "mem.h"
 #include "tape.h"
 #include "wd1770.h"
+#include "cmos.h"
 #include <GLES2/gl2.h>
 #include <GLES2/gl2ext.h>
 
@@ -101,6 +102,28 @@ JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcSetFastT
 	tape_fast = fast ? 1 : 0;
 }
 
+/* Read a byte of main RAM (used to check the OS keyboard status). */
+JNIEXPORT jint JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcPeek(JNIEnv * env, jobject  obj, jint addr) {
+	return the_cpu->mem[addr & 0xFFFF];
+}
+
+/* Master 128 CMOS RAM (64 bytes): load before bbcSetMachine, save on pause. */
+JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcSetCmos(JNIEnv * env, jobject  obj, jbyteArray data) {
+	jsize len = (*env)->GetArrayLength(env, data);
+	jbyte* bytes = (*env)->GetByteArrayElements(env, data, 0);
+	cmos_load((const uint8_t*)bytes, len);
+	(*env)->ReleaseByteArrayElements(env, data, bytes, JNI_ABORT);
+}
+
+JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcGetCmos(JNIEnv * env, jobject  obj, jbyteArray data) {
+	if ((*env)->GetArrayLength(env, data) < 64) {
+		return;
+	}
+	jbyte* bytes = (*env)->GetByteArrayElements(env, data, 0);
+	cmos_save((uint8_t*)bytes);
+	(*env)->ReleaseByteArrayElements(env, data, bytes, 0);
+}
+
 /*
  * Select the machine type (MODEL_B / MODEL_BPLUS / MODEL_MASTER, see mem.h)
  * and which paged banks are sideways RAM, then power-on reset. The Java side
@@ -112,6 +135,13 @@ JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcSetMachi
 		swram[i] = (swramMask >> i) & 1;
 	}
 	mem_init(model);
+	{
+		extern int cpu_65c02;
+		cpu_65c02 = (model == MODEL_MASTER);
+	}
+	if (model == MODEL_MASTER) {
+		cmos_reset();
+	}
 	autoboot = 0;
 	ctrlboot = 0;
 	reset_all();

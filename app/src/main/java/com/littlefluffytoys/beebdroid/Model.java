@@ -51,6 +51,8 @@ public class Model {
 		new ModelInfo("BBC B+ 128K", MACHINE_BPLUS, "bplus/bpos.rom",
 				new String[] {"15:b/BASIC.ROM", "11:bplus/dfs226.rom"},
 				(1 << 0) | (1 << 1) | (1 << 12) | (1 << 13)),
+		new ModelInfo("BBC Master 128", MACHINE_MASTER, "master/mos320.rom",
+				new String[0], 0x00F0),
 	};
 
 	public static ModelInfo forIndex(int index) {
@@ -85,6 +87,34 @@ public class Model {
 		buff.position(offset);
 		buff.put(data, from, len);
 		buff.position(0);
+	}
+
+	private static final String CMOS_FILE = "master_cmos.bin";
+
+	/** Master CMOS: the saved copy, or the default from B-em. */
+	public static byte[] loadCmos(Context context) {
+		java.io.File f = new java.io.File(context.getFilesDir(), CMOS_FILE);
+		if (f.length() == 64) {
+			try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+				byte[] data = new byte[64];
+				if (in.read(data) == 64) {
+					return data;
+				}
+			} catch (IOException e) {
+				Log.w("Beebdroid", "Cannot read saved CMOS", e);
+			}
+		}
+		byte[] def = readAsset(context, "roms/master/cmos.bin");
+		return (def != null) ? def : new byte[64];
+	}
+
+	public static void saveCmos(Context context, byte[] data) {
+		try (java.io.FileOutputStream out = new java.io.FileOutputStream(
+				new java.io.File(context.getFilesDir(), CMOS_FILE))) {
+			out.write(data, 0, 64);
+		} catch (IOException e) {
+			Log.w("Beebdroid", "Cannot save CMOS", e);
+		}
 	}
 
 	/** Fills the RAM/ROM buffers for a machine. */

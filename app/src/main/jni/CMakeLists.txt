@@ -13,6 +13,7 @@ add_library(bbcmicro SHARED
     6502exec.c
     8271.c
     adc.c
+    cmos.c
     disc.c
     main.c
     mem.c

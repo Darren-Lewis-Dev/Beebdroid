@@ -126,6 +126,9 @@ public class Beebdroid extends AppCompatActivity
     public native void bbcSetMachine(int machine, int swramMask);
     public native boolean bbcLoadTape(String path);
     public native void bbcSetFastTape(int fast);
+    public native void bbcSetCmos(byte[] data);
+    public native void bbcGetCmos(byte[] data);
+    public native int bbcPeek(int addr);
 
     long time_fps;
 
@@ -239,7 +242,7 @@ public class Beebdroid extends AppCompatActivity
     		int code = bbcCodeFor(event);
     		if (code != NO_BBC_KEY) {
     			physicalKeys.put(keycode, code);
-    			bbcKey(code, shiftDown ? 1 : 0, 1);
+    			bbcKey(code, (shiftDown || event.isShiftPressed()) ? 1 : 0, 1);
     			// Consume it: otherwise ENTER/SPACE also "click" whichever
     			// view has focus (e.g. the Load Disk button)
     			return true;
@@ -252,7 +255,7 @@ public class Beebdroid extends AppCompatActivity
     			if (code == BeebKeys.BBCKEY_SHIFT) {
     				shiftDown = false;
     			}
-    			bbcKey(code, shiftDown ? 1 : 0, 0);
+    			bbcKey(code, (shiftDown || event.isShiftPressed()) ? 1 : 0, 0);
     			return true;
     		}
     	}
@@ -360,10 +363,17 @@ public class Beebdroid extends AppCompatActivity
      * Newlines become RETURN.
      */
     void typeText(String text) {
+    	// OS keyboard status (&25A): bit 4 clear = CAPS LOCK on. Letters are
+    	// mapped for CAPS LOCK on; if it is off, swap their SHIFT state.
+    	Integer status = onEmuWait(() -> bbcPeek(0x25A));
+    	boolean capsOff = status != null && (status & 0x10) != 0;
     	for (char ch : text.replace("\r\n", "\n").toCharArray()) {
     		int code = BbcCharMap.codeFor(ch);
     		if (code == NO_BBC_KEY) {
     			continue;
+    		}
+    		if (capsOff && Character.isLetter(ch)) {
+    			code ^= 0x300;      // 0x100 (SHIFT) <-> 0x200 (no SHIFT)
     		}
     		bbcKey(code, 0, 1);
     		bbcKey(code, 0, 0);
@@ -458,6 +468,9 @@ public class Beebdroid extends AppCompatActivity
 	        Model.ModelInfo machine = Model.forIndex(UserPrefs.getMachine(this));
 	        model.loadRoms(this, machine);
 	        bbcInit(model.mem, model.roms, audiobuff, 1);
+	        if (machine.machine == Model.MACHINE_MASTER) {
+	        	bbcSetCmos(Model.loadCmos(this));
+	        }
 	        bbcSetMachine(machine.machine, machine.swramMask);
 	        currentController = Controllers.DEFAULT_CONTROLLER;
 			//if (UserPrefs.shouldShowSplashScreen(this)) {
@@ -746,6 +759,15 @@ public class Beebdroid extends AppCompatActivity
     	super.onPause();
     	saveState();
     	gamepad.releaseAll();
+    	if (model != null && model.info != null && model.info.machine == Model.MACHINE_MASTER) {
+    		// Keep *CONFIGURE settings
+    		final android.content.Context ctx = getApplicationContext();
+    		onEmu(() -> {
+    			byte[] cmos = new byte[64];
+    			bbcGetCmos(cmos);
+    			common.Network.EXECUTOR.execute(() -> Model.saveCmos(ctx, cmos));
+    		});
+    	}
     	emu.setPaused(true);
         cancelPendingHints();
     }
@@ -1228,6 +1250,9 @@ public class Beebdroid extends AppCompatActivity
 		UserPrefs.setMachine(this, index);
 		onEmu(() -> {
 			model.loadRoms(getApplicationContext(), machine);
+			if (machine.machine == Model.MACHINE_MASTER) {
+				bbcSetCmos(Model.loadCmos(getApplicationContext()));
+			}
 			bbcSetMachine(machine.machine, machine.swramMask);
 		});
 		Toast.makeText(this, machine.getName(), Toast.LENGTH_SHORT).show();

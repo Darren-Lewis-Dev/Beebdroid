@@ -2,6 +2,8 @@
   System VIA + keyboard emulation*/
 
 #include "main.h"
+#include "mem.h"
+#include "cmos.h"
 
 VIA sysvia;
 void updatekeyboard();
@@ -146,7 +148,7 @@ void writeIC32(uint8_t val)
                 if (!(IC32&64)) temp|=KB_CAPSLOCK_FLAG;
                 if (!(IC32&128)) temp|=KB_SCROLOCK_FLAG;
         }*/
-        //rjh if (MASTER && !compactcmos) cmosupdate(IC32,sdbval);
+        if (machine_model == MODEL_MASTER) cmos_update(IC32, sdbval);
 }
 
 void writedatabus(uint8_t val)
@@ -159,7 +161,7 @@ void writedatabus(uint8_t val)
                 keycol=val&0xF;
                 updatekeyboard();
         }
-        //rjh if (MASTER && !compactcmos) cmosupdate(IC32,sdbval);
+        if (machine_model == MODEL_MASTER) cmos_update(IC32, sdbval);
 //        if (!(IC32&1)) writesound(val);
 }
 
@@ -191,7 +193,7 @@ void writesysvia(uint16_t addr, uint8_t val)
                 if (!(sysvia.pcr&0x40) || (sysvia.pcr&0x80)) sysvia.ifr&=~8;
                 writeIC32(val);
                 updatesysIFR();
-                //rjh if (MASTER && !compactcmos) cmoswriteaddr(val);
+                if (machine_model == MODEL_MASTER) cmos_writeaddr(val);
                 break;
 
                 case DDRA:
@@ -297,10 +299,16 @@ uint8_t readsysvia_real(uint16_t addr)
                 case ORAnh:
                 	//rjh                 if (MASTER && cmosenabled() && !compactcmos) return cmosread();
                 temp=sysvia.ora & sysvia.ddra;
-                    //LOGI("reading sysvia ORAnh temp=%02X porta=%02X ddra=%02X", temp, sysvia.porta, sysvia.ddra);
                 temp|=(sysvia.porta & ~sysvia.ddra);
-                temp&=0x7F;
-                if (bbckey[keycol][keyrow]) return temp|0x80;
+                /* Master: the CMOS can drive the slow data bus. Port A pins
+                 * set as inputs float high, so the CMOS data shows through. */
+                if (machine_model == MODEL_MASTER)
+                        temp = ((sysvia.ora & sysvia.ddra) | (uint8_t)~sysvia.ddra) & cmos_read(IC32);
+                /* Bit 7 is the keyboard, when it is enabled */
+                if (!(IC32 & 8)) {
+                        temp&=0x7F;
+                        if (bbckey[keycol][keyrow]) temp|=0x80;
+                }
                 return temp;
 
                 case ORB:
