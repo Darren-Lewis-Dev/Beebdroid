@@ -178,6 +178,9 @@ public class LoadDisk extends AppCompatActivity {
         @Override
         public void onListItemClick(ListView l, View view, int position, long id) {
             DiskInfo diskInfo = (DiskInfo)view.getTag();
+            if (diskInfo == null) {
+                return; // "Installed" / "Online" section header
+            }
             if (null != InstalledDisks.getByKey(diskInfo.key)) {
                 getActivity().setResult(ID_RESULT_LOADDISK);
                 selectedDisk = (DiskInfo)view.getTag();

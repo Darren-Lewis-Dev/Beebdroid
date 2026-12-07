@@ -174,6 +174,62 @@ public class Beebdroid extends AppCompatActivity
     
     
     
+    /**
+     * Route keys that map to BBC keys straight to the emulator, before any
+     * focused view sees them. Otherwise, with a hardware or Bluetooth
+     * keyboard, ENTER/SPACE "click" the focused toolbar button.
+     */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+    	int keycode = event.getKeyCode();
+    	if (lookup(keycode) != NO_BBC_KEY) {
+    		if (event.getAction() == KeyEvent.ACTION_DOWN) {
+    			return onKeyDown(keycode, event);
+    		}
+    		if (event.getAction() == KeyEvent.ACTION_UP) {
+    			return onKeyUp(keycode, event);
+    		}
+    	}
+    	return super.dispatchKeyEvent(event);
+    }
+
+    /**
+     * The BBC OS scans the keyboard every 10ms, so a key released almost
+     * immediately (adb, some IMEs and fast keyboards) would be missed.
+     * Hold every key for at least this long.
+     */
+    private static final long MIN_KEY_HOLD_MS = 60;
+    private final android.util.SparseLongArray keyDownTimes = new android.util.SparseLongArray();
+
+    /**
+     * Press or release a BBC key, holding each press for at least
+     * MIN_KEY_HOLD_MS. Used by the physical keyboard and the on-screen
+     * keyboard and controllers.
+     */
+    public void bbcKey(int scancode, int flags, int down) {
+    	if (down != 0) {
+    		keyDownTimes.put(scancode, android.os.SystemClock.uptimeMillis());
+    		bbcKeyEvent(scancode, flags, 1);
+    	} else {
+    		releaseBbcKey(scancode, flags);
+    	}
+    }
+
+    private void releaseBbcKey(final int scancode, final int shift) {
+    	final long downTime = keyDownTimes.get(scancode, 0);
+    	long held = android.os.SystemClock.uptimeMillis() - downTime;
+    	if (held >= MIN_KEY_HOLD_MS) {
+    		bbcKeyEvent(scancode, shift, 0);
+    	} else {
+    		handler.postDelayed(() -> {
+    			// Skip if the key was pressed again in the meantime
+    			if (keyDownTimes.get(scancode, 0) == downTime) {
+    				bbcKeyEvent(scancode, shift, 0);
+    			}
+    		}, MIN_KEY_HOLD_MS - held);
+    	}
+    }
+
     @Override
 	public boolean onKeyDown(int keycode, KeyEvent event) {
     	//Log.d(TAG, "onKeyDown " + keycode);
@@ -195,7 +251,10 @@ public class Beebdroid extends AppCompatActivity
     	// backCallback) are passed on rather than sent to the emulator.
     	int scancode = lookup(keycode);
     	if (scancode != NO_BBC_KEY) {
-    		bbcKeyEvent(scancode, shiftDown?1:0, 1);
+    		bbcKey(scancode, shiftDown?1:0, 1);
+    		// Consume it: otherwise ENTER/SPACE also "click" whichever view
+    		// has focus (e.g. the Load Disk button) when using a keyboard.
+    		return true;
     	}
     	return super.onKeyDown(keycode, event);
     }
@@ -222,7 +281,8 @@ public class Beebdroid extends AppCompatActivity
     	}
     	int scancode = lookup(keycode);
     	if (scancode != NO_BBC_KEY) {
-    		bbcKeyEvent(scancode, shiftDown?1:0, 0);
+    		bbcKey(scancode, shiftDown?1:0, 0);
+    		return true;
     	}
     	return super.onKeyUp(keycode, event);
     }
@@ -301,19 +361,7 @@ public class Beebdroid extends AppCompatActivity
         if (!state.initialised) {
         	InstalledDisks.load(this);
         	audiobuff = ByteBuffer.allocateDirect(2000*2);
-	        audio = new AudioTrack.Builder()
-	        		.setAudioAttributes(new AudioAttributes.Builder()
-	        				.setUsage(AudioAttributes.USAGE_GAME)
-	        				.setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-	        				.build())
-	        		.setAudioFormat(new AudioFormat.Builder()
-	        				.setSampleRate(31250)
-	        				.setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-	        				.setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-	        				.build())
-	        		.setBufferSizeInBytes(16384)
-	        		.setTransferMode(AudioTrack.MODE_STREAM)
-	        		.build();
+	        audio = createAudioTrack();
 	        model = new Model();
 	        model.loadRoms(this, Model.SupportedModels[1]);
 	        bbcInit(model.mem, model.roms, audiobuff, 1);
@@ -437,6 +485,32 @@ public class Beebdroid extends AppCompatActivity
 		return outputStream.toByteArray();
 	}
 
+    /**
+     * Creates the output for the emulated SN76489 sound chip (31.25 kHz mono).
+     * Returns null rather than crashing if the system refuses, in which case
+     * the emulator runs silently.
+     */
+    private static AudioTrack createAudioTrack() {
+    	try {
+    		return new AudioTrack.Builder()
+    				.setAudioAttributes(new AudioAttributes.Builder()
+    						.setUsage(AudioAttributes.USAGE_GAME)
+    						.setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+    						.build())
+    				.setAudioFormat(new AudioFormat.Builder()
+    						.setSampleRate(31250)
+    						.setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+    						.setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+    						.build())
+    				.setBufferSizeInBytes(16384)
+    				.setTransferMode(AudioTrack.MODE_STREAM)
+    				.build();
+    	} catch (RuntimeException e) {
+    		Log.e(TAG, "Cannot create AudioTrack; running without sound", e);
+    		return null;
+    	}
+    }
+
     /** Copy the fields that must outlive this Activity instance into the ViewModel. */
     private void saveState() {
     	state.model = model;
@@ -490,7 +564,9 @@ public class Beebdroid extends AppCompatActivity
     public void onStop() {
     	super.onStop();
     	bbcExit();
-    	audio.stop();
+    	if (audio != null) {
+    		audio.stop();
+    	}
     	playing = false;
 //    	System.exit(0); // until native lib is stable
     }
@@ -873,6 +949,7 @@ public class Beebdroid extends AppCompatActivity
 	}
 
 	boolean playing;
+	int audioRetry;
 	int heh;
 	
 	
@@ -885,6 +962,14 @@ public class Beebdroid extends AppCompatActivity
 			s += " ";
 		}
 		Log.d(TAG, "audiocb " + s);*/
+		if (audio == null) {
+			// Creation failed earlier (for example straight after install);
+			// try again occasionally rather than staying silent for good.
+			if (++audioRetry % 250 != 0 || (audio = createAudioTrack()) == null) {
+				return;
+			}
+			state.audio = audio;
+		}
 		byte[] raw = audiobuff.array();
 		audio.write(raw, pos, cb);
 		//audio.flush();

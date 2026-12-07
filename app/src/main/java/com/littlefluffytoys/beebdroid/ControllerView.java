@@ -118,22 +118,22 @@ public class ControllerView extends TouchpadsView implements DPad.Listener {
 	//
 	@Override
 	public void onLeft(boolean pressed) {
-		beebdroid.bbcKeyEvent(scancodeLeft, 0, pressed?1:0);
+		beebdroid.bbcKey(scancodeLeft, 0, pressed?1:0);
 		invalidate();
 	}
 	@Override
 	public void onUp(boolean pressed) {
-		beebdroid.bbcKeyEvent(scancodeUp, 0, pressed?1:0);
+		beebdroid.bbcKey(scancodeUp, 0, pressed?1:0);
 		invalidate();
 	}
 	@Override
 	public void onRight(boolean pressed) {
-		beebdroid.bbcKeyEvent(scancodeRight, 0, pressed?1:0);
+		beebdroid.bbcKey(scancodeRight, 0, pressed?1:0);
 		invalidate();
 	}
 	@Override
 	public void onDown(boolean pressed) {
-		beebdroid.bbcKeyEvent(scancodeDown, 0, pressed?1:0);
+		beebdroid.bbcKey(scancodeDown, 0, pressed?1:0);
 		invalidate();
 	}	
 }

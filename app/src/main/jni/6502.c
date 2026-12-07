@@ -167,7 +167,6 @@ LOGF("writemem_ex! addr=%04X val=%02X", addr, val16);
 				ram_fe30=val;
 				if (romsel != (val&15)) {
 					romsel = val&15;
-					LOGI("ROMSEL set to %d", romsel);
 					memcpy(the_cpu->mem+0x8000, roms+(romsel*16384), 16384);
 				}
 				break;
