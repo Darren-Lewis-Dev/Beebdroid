@@ -612,7 +612,7 @@ public class Beebdroid extends AppCompatActivity
         });
         
         UserPrefs.setGrandfatheredIn(this, true);
-        if (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode()) {
+        if (isInPictureInPictureMode()) {
         	showOnlyScreen(true);   // recreated for the picture-in-picture window
         }
         mouseJoystick = UserPrefs.getMouseJoystick(this);
@@ -988,7 +988,7 @@ public class Beebdroid extends AppCompatActivity
     	android.view.Surface s = holder.getSurface();
     	if (s != null && s.isValid()) {
     		android.graphics.Rect r = holder.getSurfaceFrame();
-    		emu.surfaceChanged(holder, 0, r.width(), r.height());
+    		emu.surfaceChanged(holder, android.graphics.PixelFormat.RGBA_8888, r.width(), r.height());
     	}
     	if (!builtIn) {
     		Toast.makeText(this, getString(R.string.showing_on_display, displayName), Toast.LENGTH_LONG).show();
@@ -1009,12 +1009,15 @@ public class Beebdroid extends AppCompatActivity
 
     /** Shrinks the BBC screen into a floating window; it keeps running. */
     private void enterPip() {
-    	if (!supportsPip()) {
+    	if (Build.VERSION.SDK_INT < 26 || !supportsPip()) {
     		return;
     	}
+    	android.graphics.Rect hint = new android.graphics.Rect();
+    	beebView.getGlobalVisibleRect(hint);       // animate from where the screen is now
     	try {
     		enterPictureInPictureMode(new android.app.PictureInPictureParams.Builder()
     				.setAspectRatio(new android.util.Rational(4, 3))
+    				.setSourceRectHint(hint)
     				.build());
     	} catch (IllegalStateException | IllegalArgumentException e) {
     		Log.w(TAG, "Picture-in-picture not available", e);

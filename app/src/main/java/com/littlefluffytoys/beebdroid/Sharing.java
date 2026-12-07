@@ -52,23 +52,33 @@ final class Sharing {
 
 	static void shareScreenshot(Beebdroid beebdroid) {
 		Bitmap shot = screenshot(beebdroid);
-		try {
-			File dir = new File(beebdroid.getCacheDir(), "shared");
-			dir.mkdirs();
-			File file = new File(dir, "beebdroid-screenshot.png");
-			try (FileOutputStream out = new FileOutputStream(file)) {
-				shot.compress(Bitmap.CompressFormat.PNG, 100, out);
-			}
-			Uri uri = FileProvider.getUriForFile(beebdroid, authority(beebdroid), file);
-			Intent send = new Intent(Intent.ACTION_SEND)
-					.setType("image/png")
-					.putExtra(Intent.EXTRA_STREAM, uri)
-					.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-			beebdroid.startActivity(Intent.createChooser(send, beebdroid.getString(R.string.menu_share_screenshot)));
-		} catch (IOException e) {
-			Toast.makeText(beebdroid, "Could not save screenshot", Toast.LENGTH_SHORT).show();
-		} finally {
+		File file = new File(new File(beebdroid.getCacheDir(), "shared"), "beebdroid-screenshot.png");
+		// Encode the PNG off the UI thread, then show the share sheet
+		common.Network.EXECUTOR.execute(() -> {
+			boolean ok = writePng(shot, file);
 			shot.recycle();
+			beebdroid.runOnUiThread(() -> {
+				if (!ok) {
+					Toast.makeText(beebdroid, "Could not save screenshot", Toast.LENGTH_SHORT).show();
+					return;
+				}
+				Uri uri = FileProvider.getUriForFile(beebdroid, authority(beebdroid), file);
+				Intent send = new Intent(Intent.ACTION_SEND)
+						.setType("image/png")
+						.putExtra(Intent.EXTRA_STREAM, uri)
+						.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+				beebdroid.startActivity(Intent.createChooser(send, beebdroid.getString(R.string.menu_share_screenshot)));
+			});
+		});
+	}
+
+	@androidx.annotation.WorkerThread
+	private static boolean writePng(Bitmap bmp, File file) {
+		file.getParentFile().mkdirs();
+		try (FileOutputStream out = new FileOutputStream(file)) {
+			return bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
+		} catch (IOException e) {
+			return false;
 		}
 	}
 
