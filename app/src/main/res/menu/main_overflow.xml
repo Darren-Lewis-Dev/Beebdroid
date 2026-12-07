@@ -7,6 +7,8 @@
     <item android:id="@+id/menu_share_disk" android:title="@string/menu_share_disk" />
     <item android:id="@+id/menu_add_shortcut" android:title="@string/menu_add_shortcut" />
     <item android:id="@+id/menu_switch_input" android:title="@string/button_switch_keyboard" />
+    <item android:id="@+id/menu_mouse_joystick" android:title="@string/menu_mouse_joystick" android:checkable="true" />
+    <item android:id="@+id/menu_pc_letters" android:title="@string/menu_pc_letters" android:checkable="true" />
     <item android:id="@+id/menu_machine" android:title="@string/menu_machine" />
     <item android:id="@+id/menu_ctrl_break" android:title="@string/menu_ctrl_break" />
     <item android:id="@+id/menu_about" android:title="@string/button_about" />

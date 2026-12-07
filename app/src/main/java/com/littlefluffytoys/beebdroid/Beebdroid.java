@@ -58,6 +58,7 @@ import androidx.appcompat.widget.Toolbar;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.util.Log;
+import android.view.InputDevice;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -135,6 +136,9 @@ public class Beebdroid extends AppCompatActivity
     /** Called on the emulator thread after each 1/50s frame. */
     void onFrame(final int trigger) {
     	emuFrame++;
+    	if (pcLetters && (emuFrame % 5) == 0) {
+    		capsLockOff = (bbcPeek(0x25A) & 0x10) != 0;
+    	}
     	if (!keyFifo.isEmpty()) {
     		processKeyFifo();
     	}
@@ -186,6 +190,58 @@ public class Beebdroid extends AppCompatActivity
     		return true;
     	}
     	return super.onGenericMotionEvent(event);
+    }
+
+    // ---- Mouse as joystick ---------------------------------------------
+    // With "Mouse as joystick" on, the mouse pointer's position over the BBC
+    // screen is BBC joystick 1 (ADVAL 1 / 2) and the left button is fire,
+    // like BeebEm's analogue "mousestick".
+    private boolean mouseJoystick;
+    private boolean mouseFire;
+    private int mouseX, mouseY;
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent event) {
+    	return onMouse(event) || super.dispatchGenericMotionEvent(event);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+    	return onMouse(event) || super.dispatchTouchEvent(event);
+    }
+
+    private boolean onMouse(MotionEvent e) {
+    	if (!mouseJoystick || beebView == null || !e.isFromSource(InputDevice.SOURCE_MOUSE)) {
+    		return false;
+    	}
+    	// Touch-path DOWN/MOVE mean the button is held (some mice report no button state)
+    	int action = e.getActionMasked();
+    	boolean fire = (e.getButtonState() & MotionEvent.BUTTON_PRIMARY) != 0
+    			|| action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE;
+    	int[] loc = new int[2];
+    	beebView.getLocationInWindow(loc);
+    	float x = e.getX() - loc[0], y = e.getY() - loc[1];
+    	int w = beebView.getWidth(), h = beebView.getHeight();
+    	boolean inside = w > 0 && h > 0 && x >= 0 && y >= 0 && x < w && y < h;
+    	if (!inside && !mouseFire) {
+    		return false;           // let the mouse use the toolbar and keyboard
+    	}
+    	if (inside) {
+    		mouseX = Math.max(-127, Math.min(127, Math.round((2f * x / w - 1) * 127)));
+    		mouseY = Math.max(-127, Math.min(127, Math.round((2f * y / h - 1) * 127)));
+    	}
+    	mouseFire = fire;
+    	setJoystick(0, mouseX, mouseY, fire);
+    	return true;
+    }
+
+    private void setMouseJoystick(boolean on) {
+    	mouseJoystick = on;
+    	UserPrefs.setMouseJoystick(this, on);
+    	if (!on && mouseFire) {
+    		mouseFire = false;
+    		setJoystick(0, 0, 0, false);
+    	}
     }
 
     /** Thread-safe wrappers used by SavedGameInfo. */
@@ -262,6 +318,11 @@ public class Beebdroid extends AppCompatActivity
     	return super.dispatchKeyEvent(event);
     }
 
+    /** Map letters by the character typed instead of BBC key position. */
+    private volatile boolean pcLetters;
+    /** BBC CAPS LOCK off (read from the OS by the emulator thread). */
+    private volatile boolean capsLockOff;
+
     /** Physical keys currently down: Android keycode -> BBC code sent. */
     private final android.util.SparseIntArray physicalKeys = new android.util.SparseIntArray();
 
@@ -278,6 +339,14 @@ public class Beebdroid extends AppCompatActivity
     		return BeebKeys.BBCKEY_SHIFT;
     	}
     	int uc = event.getUnicodeChar();
+    	if (pcLetters && uc < 128 && Character.isLetter(uc)) {
+    		// PC-style letters: 'a' types a, 'A' types A, whatever the BBC's
+    		// CAPS LOCK is set to
+    		int code = BbcCharMap.codeFor((char) uc);
+    		if (code != NO_BBC_KEY) {
+    			return capsLockOff ? (code ^ 0x300) : code;
+    		}
+    	}
     	if (uc > ' ' && !Character.isLetterOrDigit(uc)) {
     		int code = BbcCharMap.codeFor((char) uc);
     		if (code != NO_BBC_KEY) {
@@ -526,6 +595,8 @@ public class Beebdroid extends AppCompatActivity
         });
         
         UserPrefs.setGrandfatheredIn(this, true);
+        mouseJoystick = UserPrefs.getMouseJoystick(this);
+        pcLetters = UserPrefs.getPcLetters(this);
     }
 
     private void toggleKeyboard() {
@@ -1219,6 +1290,8 @@ public class Beebdroid extends AppCompatActivity
 	public void onMenuClicked(View v) {
 		android.widget.PopupMenu popup = new android.widget.PopupMenu(this, v);
 		popup.getMenuInflater().inflate(R.menu.main_overflow, popup.getMenu());
+		popup.getMenu().findItem(R.id.menu_mouse_joystick).setChecked(mouseJoystick);
+		popup.getMenu().findItem(R.id.menu_pc_letters).setChecked(pcLetters);
 		popup.setOnMenuItemClickListener(item -> {
 			int id = item.getItemId();
 			if (id == R.id.menu_load_disk) {
@@ -1239,6 +1312,11 @@ public class Beebdroid extends AppCompatActivity
 				Sharing.addToHomeScreen(this, diskInfo);
 			} else if (id == R.id.menu_machine) {
 				chooseMachine();
+			} else if (id == R.id.menu_mouse_joystick) {
+				setMouseJoystick(!mouseJoystick);
+			} else if (id == R.id.menu_pc_letters) {
+				pcLetters = !pcLetters;
+				UserPrefs.setPcLetters(this, pcLetters);
 			} else if (id == R.id.menu_about) {
 				startActivity(new Intent(this, AboutActivity.class));
 			} else {

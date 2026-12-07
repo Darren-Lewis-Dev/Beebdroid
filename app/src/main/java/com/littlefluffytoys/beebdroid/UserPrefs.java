@@ -21,6 +21,22 @@ public class UserPrefs {
 		prefs(context).edit().putInt(PREFKEY_MACHINE, index).apply();
 	}
 
+	public static boolean getMouseJoystick(Context context) {
+		return prefs(context).getBoolean("MouseJoystick", false);
+	}
+
+	public static void setMouseJoystick(Context context, boolean on) {
+		prefs(context).edit().putBoolean("MouseJoystick", on).apply();
+	}
+
+	public static boolean getPcLetters(Context context) {
+		return prefs(context).getBoolean("PcLetters", false);
+	}
+
+	public static void setPcLetters(Context context, boolean on) {
+		prefs(context).edit().putBoolean("PcLetters", on).apply();
+	}
+
 	/** Same file the old default shared preferences used. */
 	public static SharedPreferences prefs(Context context) {
 		return context.getSharedPreferences(context.getPackageName() + "_preferences", Context.MODE_PRIVATE);
