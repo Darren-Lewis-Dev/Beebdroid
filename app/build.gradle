@@ -19,6 +19,13 @@ android {
         }
     }
 
+    externalNativeBuild {
+        cmake {
+            path 'src/main/jni/CMakeLists.txt'
+            version '4.1.2'
+        }
+    }
+
     useLibrary 'org.apache.http.legacy'
 
     compileOptions {
