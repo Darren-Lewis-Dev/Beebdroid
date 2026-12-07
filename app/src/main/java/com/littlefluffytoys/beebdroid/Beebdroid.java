@@ -586,6 +586,17 @@ public class Beebdroid extends AppCompatActivity
     		return;
 		}
 
+        if (Sharing.ACTION_PLAY_INSTALLED.equals(action)) {
+        	// Home-screen / launcher shortcut for an installed disk
+        	DiskInfo disk = InstalledDisks.getByKey(intent.getStringExtra(Sharing.EXTRA_DISK_KEY));
+        	if (disk != null) {
+        		loadDisk(disk, true);
+        	} else {
+        		Toast.makeText(this, "That game is no longer installed", Toast.LENGTH_SHORT).show();
+        	}
+        	return;
+        }
+
         Uri uri = null;
         if (Intent.ACTION_VIEW.equals(action)) {
         	uri = intent.getData();
@@ -913,6 +924,7 @@ public class Beebdroid extends AppCompatActivity
     }
     private void loadDisk(DiskInfo diskInfo, boolean bootIt) {
 		setDiskInfo(diskInfo);
+		Sharing.reportPlayed(getApplicationContext(), diskInfo);
 		if (DiskImporter.isTape(diskInfo.key)) {
 			loadTape(diskInfo, bootIt);
 			return;
@@ -1219,6 +1231,12 @@ public class Beebdroid extends AppCompatActivity
 				toggleKeyboard();
 			} else if (id == R.id.menu_ctrl_break) {
 				pressBreak(true, false);
+			} else if (id == R.id.menu_share_screenshot) {
+				Sharing.shareScreenshot(this);
+			} else if (id == R.id.menu_share_disk) {
+				Sharing.shareDisk(this, diskInfo);
+			} else if (id == R.id.menu_add_shortcut) {
+				Sharing.addToHomeScreen(this, diskInfo);
 			} else if (id == R.id.menu_machine) {
 				chooseMachine();
 			} else if (id == R.id.menu_about) {

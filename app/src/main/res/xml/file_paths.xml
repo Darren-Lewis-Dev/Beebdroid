@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files Beebdroid can share with other apps (screenshots, disk images) -->
+<paths>
+    <cache-path name="shared" path="shared/" />
+    <files-path name="disks" path="." />
+</paths>

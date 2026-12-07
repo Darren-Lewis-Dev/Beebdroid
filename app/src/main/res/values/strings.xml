@@ -40,4 +40,8 @@
     <string name="delete">Delete</string>
     <string name="cancel">Cancel</string>
     <string name="menu_machine">Machine…</string>
+    <string name="menu_share_screenshot">Share screenshot</string>
+    <string name="menu_share_disk">Share disk</string>
+    <string name="menu_add_shortcut">Add game to home screen</string>
+    <string name="no_disk_loaded">No disk or tape loaded</string>
 </resources>
