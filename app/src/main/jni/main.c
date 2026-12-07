@@ -348,6 +348,31 @@ JNIEXPORT int JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcSerialize
 	buff = save_video(buff);
 	buff = save_sysvia(buff);
 
+	/* Extension block (B+/Master/sideways RAM): machine, paging registers
+	 * and the extra RAM. Older saves end before this marker. */
+	{
+		jsize cap = (*env)->GetArrayLength(env, abuff);
+		int need = 3 + 2 + 0x5000 + 0x3000 + 0x2000 + 2 + 16 * 16384;
+		if ((buff - buff_orig) + need <= cap) {
+			*buff++ = 'M'; *buff++ = '2';
+			*buff++ = (uint8_t)machine_model;
+			*buff++ = ram_fe30;
+			*buff++ = ram_fe34;
+			memcpy(buff, mem_shadow_ram() + 0x3000, 0x5000); buff += 0x5000;
+			memcpy(buff, mem_private_ram(), 0x3000); buff += 0x3000;
+			memcpy(buff, mem_hazel_ram(), 0x2000); buff += 0x2000;
+			int mask = 0;
+			for (int i = 0; i < 16; i++) if (swram[i]) mask |= 1 << i;
+			*buff++ = mask & 0xFF; *buff++ = (mask >> 8) & 0xFF;
+			for (int i = 0; i < 16; i++) {
+				if (swram[i]) {
+					memcpy(buff, roms + i * 16384, 16384);
+					buff += 16384;
+				}
+			}
+		}
+	}
+
 	int size = (int)(buff - buff_orig);
 	(*env)->ReleaseByteArrayElements(env, abuff, (jbyte*)buff_orig, 0);   /* copy back */
 	return size;
@@ -367,6 +392,35 @@ JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcDeserial
 	buff = load_cpu(buff);
 	buff = load_video(buff);
 	buff = load_sysvia(buff);
+
+	/* Extension block, if present and for the current machine */
+	{
+		jsize len = (*env)->GetArrayLength(env, abuff);
+		if ((buff - buff_orig) + 5 <= len && buff[0] == 'M' && buff[1] == '2'
+				&& buff[2] == (uint8_t)machine_model) {
+			uint8_t fe30 = buff[3], fe34 = buff[4];
+			buff += 5;
+			if ((buff - buff_orig) + 0xA002 <= len) {
+				memcpy(mem_shadow_ram() + 0x3000, buff, 0x5000); buff += 0x5000;
+				memcpy(mem_private_ram(), buff, 0x3000); buff += 0x3000;
+				memcpy(mem_hazel_ram(), buff, 0x2000); buff += 0x2000;
+				int mask = buff[0] | (buff[1] << 8);
+				buff += 2;
+				for (int i = 0; i < 16; i++) {
+					if ((mask >> i) & 1) {
+						if ((buff - buff_orig) + 16384 > len) break;
+						if (swram[i]) memcpy(roms + i * 16384, buff, 16384);
+						buff += 16384;
+					}
+				}
+			}
+			if (machine_model != MODEL_B) mem_write_acccon(fe34);
+			mem_write_romsel(fe30);
+		} else {
+			/* Old save (Model B): re-page the ROM the OS last selected */
+			mem_write_romsel(the_cpu->mem[0xF4]);
+		}
+	}
 
 	(*env)->ReleaseByteArrayElements(env, abuff, (jbyte*)buff_orig, JNI_ABORT);   /* read only */
 }

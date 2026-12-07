@@ -29,6 +29,9 @@ import android.widget.Toast;
 
 public class SavedGameInfo {
 
+	/** Room for RAM, chip state, shadow/private RAM and 16 sideways RAM banks. */
+	static final int MACHINE_STATE_MAX = 65536 + 4096 + 0xA000 + 16 * 16384;
+
 	public static SavedGameInfo current;
 	
 	public String filename;
@@ -163,7 +166,7 @@ public class SavedGameInfo {
 		// Snapshot the machine state on the main thread (native state is not
 		// thread-safe), then compress the thumbnail and write the file on a
 		// background thread.
-		final byte[] machine = new byte[65*1024];
+		final byte[] machine = new byte[MACHINE_STATE_MAX];
 		final int cbMachine = beebdroid.serializeMachine(machine);
 		final String diskName = (diskInfo==null) ? "" : diskInfo.key;
 		final Bitmap thumb = thumbnail;

@@ -887,13 +887,13 @@ public class Beebdroid extends AppCompatActivity
 			if (info.diskInfo != null) {
 				loadDisk(info.diskInfo, false);
 			}
-			byte[] buffer = new byte[65*1024];
+			byte[] buffer = new byte[SavedGameInfo.MACHINE_STATE_MAX + 65536];
 			try {
 				FileInputStream fileIn = openFileInput(info.filename);
 				DataInputStream din = new DataInputStream(fileIn);
 				din.skip(info.offsetToMachineData);
 				int cbMachine = din.readInt();
-				int cb = fileIn.read(buffer);
+				din.readFully(buffer, 0, Math.min(cbMachine, buffer.length));
 				onEmu(() -> bbcDeserialize(buffer));
 				din.close();				
 				Toast.makeText(this, "Restored", Toast.LENGTH_SHORT).show();
