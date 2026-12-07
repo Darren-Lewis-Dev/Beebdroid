@@ -53,4 +53,6 @@
     <string name="paused_by_menu">The BBC is paused.</string>
     <string name="menu_pip">Picture-in-picture</string>
     <string name="showing_on_display">Showing the BBC screen on %1$s</string>
+    <string name="menu_share">Share…</string>
+    <string name="menu_input">Keyboard and mouse…</string>
 </resources>

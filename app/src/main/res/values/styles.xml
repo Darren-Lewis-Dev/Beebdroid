@@ -2,15 +2,28 @@
 
 <resources>
 
-    <style name="Theme.AppTheme" parent="@style/Theme.AppCompat.NoActionBar">
+    <!-- Material 3, dark, with BBC Micro function-key red and Teletext yellow -->
+    <style name="Theme.AppTheme" parent="@style/Theme.Material3.Dark.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
-        <!--item name="actionBarStyle">@style/MyActionBarStyle</item -->
-        <item name="colorPrimary">#404040</item>
-        <item name="colorPrimaryDark">#202020</item>
+        <item name="colorPrimary">@color/bbc_red_light</item>
+        <item name="colorOnPrimary">#FF000000</item>
+        <item name="colorPrimaryContainer">@color/bbc_red</item>
+        <item name="colorOnPrimaryContainer">#FFFFFFFF</item>
+        <item name="colorSecondary">@color/teletext_yellow</item>
+        <item name="colorOnSecondary">#FF000000</item>
+        <item name="android:colorBackground">#FF202020</item>
+        <item name="colorSurface">#FF2A2A2A</item>
+        <item name="colorSurfaceContainer">#FF303030</item>
+        <item name="colorSurfaceContainerHigh">#FF383838</item>
     </style>
-    <style name="Theme.DialogTheme" parent="@style/Theme.AppCompat.Light.Dialog">
+
+    <!-- Light dialogs (Load disk, About): their layouts use dark text on white -->
+    <style name="Theme.DialogTheme" parent="@style/Theme.Material3.Light.Dialog">
         <item name="windowNoTitle">true</item>
+        <item name="colorPrimary">@color/bbc_red</item>
+        <item name="colorOnPrimary">#FFFFFFFF</item>
+        <item name="colorSecondary">@color/bbc_red</item>
     </style>
 
 

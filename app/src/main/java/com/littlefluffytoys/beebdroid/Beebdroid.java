@@ -925,7 +925,7 @@ public class Beebdroid extends AppCompatActivity
     	userPaused = true;
     	gamepad.releaseAll();
     	emu.setPaused(true);
-    	pauseDialog = new androidx.appcompat.app.AlertDialog.Builder(this)
+    	pauseDialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
     			.setTitle(R.string.paused)
     			.setMessage(why)
     			.setPositiveButton(R.string.resume, null)
@@ -1482,7 +1482,7 @@ public class Beebdroid extends AppCompatActivity
 	
 	/** The "more" (⋮) button: everything that isn't on the keyboard. */
 	public void onMenuClicked(View v) {
-		android.widget.PopupMenu popup = new android.widget.PopupMenu(this, v);
+		androidx.appcompat.widget.PopupMenu popup = new androidx.appcompat.widget.PopupMenu(this, v);
 		popup.getMenuInflater().inflate(R.menu.main_overflow, popup.getMenu());
 		popup.getMenu().findItem(R.id.menu_mouse_joystick).setChecked(mouseJoystick);
 		popup.getMenu().findItem(R.id.menu_pc_letters).setChecked(pcLetters);
@@ -1518,6 +1518,8 @@ public class Beebdroid extends AppCompatActivity
 				UserPrefs.setPcLetters(this, pcLetters);
 			} else if (id == R.id.menu_about) {
 				startActivity(new Intent(this, AboutActivity.class));
+			} else if (id == R.id.menu_share || id == R.id.menu_input) {
+				return false;     // opens the submenu
 			} else {
 				return false;
 			}
@@ -1533,7 +1535,7 @@ public class Beebdroid extends AppCompatActivity
 			names[i] = Model.SupportedModels[i].getName();
 		}
 		int current = Math.min(UserPrefs.getMachine(this), names.length - 1);
-		new androidx.appcompat.app.AlertDialog.Builder(this)
+		new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
 				.setTitle(R.string.menu_machine)
 				.setSingleChoiceItems(names, current, (dialog, which) -> {
 					dialog.dismiss();

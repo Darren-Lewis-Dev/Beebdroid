@@ -2,15 +2,23 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@+id/menu_load_disk" android:title="@string/menu_load_disk" />
     <item android:id="@+id/menu_save_state" android:title="@string/menu_save_state" />
-    <item android:id="@+id/menu_pip" android:title="@string/menu_pip" />
     <item android:id="@+id/menu_pause" android:title="@string/menu_pause" />
-    <item android:id="@+id/menu_paste" android:title="@string/menu_paste" />
-    <item android:id="@+id/menu_share_screenshot" android:title="@string/menu_share_screenshot" />
-    <item android:id="@+id/menu_share_disk" android:title="@string/menu_share_disk" />
-    <item android:id="@+id/menu_add_shortcut" android:title="@string/menu_add_shortcut" />
-    <item android:id="@+id/menu_switch_input" android:title="@string/button_switch_keyboard" />
-    <item android:id="@+id/menu_mouse_joystick" android:title="@string/menu_mouse_joystick" android:checkable="true" />
-    <item android:id="@+id/menu_pc_letters" android:title="@string/menu_pc_letters" android:checkable="true" />
+    <item android:id="@+id/menu_pip" android:title="@string/menu_pip" />
+    <item android:id="@+id/menu_share" android:title="@string/menu_share">
+        <menu>
+            <item android:id="@+id/menu_share_screenshot" android:title="@string/menu_share_screenshot" />
+            <item android:id="@+id/menu_share_disk" android:title="@string/menu_share_disk" />
+            <item android:id="@+id/menu_add_shortcut" android:title="@string/menu_add_shortcut" />
+        </menu>
+    </item>
+    <item android:id="@+id/menu_input" android:title="@string/menu_input">
+        <menu>
+            <item android:id="@+id/menu_switch_input" android:title="@string/button_switch_keyboard" />
+            <item android:id="@+id/menu_paste" android:title="@string/menu_paste" />
+            <item android:id="@+id/menu_mouse_joystick" android:title="@string/menu_mouse_joystick" android:checkable="true" />
+            <item android:id="@+id/menu_pc_letters" android:title="@string/menu_pc_letters" android:checkable="true" />
+        </menu>
+    </item>
     <item android:id="@+id/menu_machine" android:title="@string/menu_machine" />
     <item android:id="@+id/menu_ctrl_break" android:title="@string/menu_ctrl_break" />
     <item android:id="@+id/menu_about" android:title="@string/button_about" />

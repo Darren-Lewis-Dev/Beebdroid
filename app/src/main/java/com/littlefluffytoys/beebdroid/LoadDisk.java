@@ -359,7 +359,7 @@ public class LoadDisk extends AppCompatActivity {
 					return false;
 				}
 				final int index = position - 1;
-				new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+				new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
 						.setMessage(R.string.delete_saved_state)
 						.setPositiveButton(R.string.delete, (d, w) -> {
 							SavedGameInfo.delete(requireContext(), index);
