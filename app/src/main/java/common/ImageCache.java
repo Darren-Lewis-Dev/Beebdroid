@@ -17,18 +17,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.Semaphore;
 
-import org.apache.http.HttpEntity;
-import org.apache.http.HttpResponse;
-import org.apache.http.HttpStatus;
-import org.apache.http.client.HttpClient;
-import org.apache.http.client.methods.HttpGet;
 
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
-import android.net.http.AndroidHttpClient;
 import android.os.Handler;
 import android.util.Log;
 import android.view.View;
@@ -166,79 +160,57 @@ public class ImageCache {
 	}
 
     private Bitmap downloadBitmap(String url) {
-
-        // AndroidHttpClient is not allowed to be used from the main thread
-        final HttpClient client = AndroidHttpClient.newInstance("Android");
-
+        java.net.HttpURLConnection conn = null;
         try {
-        	int statusCode = HttpStatus.SC_OK;
-        	HttpResponse response; 
-        	while (true) {
-                HttpGet getRequest = new HttpGet(url);
-                response = client.execute(getRequest);
-                statusCode = response.getStatusLine().getStatusCode();
-                if (statusCode == 302) {
-	            	url = response.getFirstHeader("Location").getValue();
-	            	continue;
-                }
-               	break;
-            }
-            if (statusCode != HttpStatus.SC_OK) {
+            conn = Network.openGet(url, 0);
+            int statusCode = conn.getResponseCode();
+            if (statusCode != java.net.HttpURLConnection.HTTP_OK) {
                 Log.w(TAG, "Error " + statusCode + " while retrieving bitmap from " + url);
                 return null;
             }
+            InputStream inputStream = null;
+            try {
+                // Read the first 4K
+                InputStream contentStream = conn.getInputStream();
+                byte[] hdr = new byte[4096];
+                int hdrlen = contentStream.read(hdr);
 
-            final HttpEntity entity = response.getEntity();
-            if (entity != null) {
-                InputStream inputStream = null;
-                try {
-                	
-                	// Read the first 4K
-                	InputStream contentStream = entity.getContent();
-                	byte[] hdr = new byte[4096];
-                	int hdrlen = contentStream.read(hdr);
-                	
-                	// Decode the header (to get the width & height) using the byte array
-                	ByteArrayInputStream bin = new ByteArrayInputStream(hdr);
-                    BitmapFactory.Options options = new BitmapFactory.Options();
-                    options.inPreferredConfig = Bitmap.Config.RGB_565;
-                    options.inSampleSize = 1;
-                    options.inJustDecodeBounds = true;
-                    BitmapFactory.decodeStream(bin, null, options);
-                	//Log.d("ImageCache", "hdrlen=" + hdrlen + " w=" + options.outWidth + " h=" + options.outHeight);
-                    bin.close();
-                    
-                    // Calculate subsampling rate
-                    int cbBitmap = options.outHeight * options.outWidth * 2;
-                    while (cbBitmap >= 256*1024) {
-                    	cbBitmap /= 2;
-                    	options.inSampleSize++;
-                    }
-                    options.inJustDecodeBounds = false;
+                // Decode the header (to get the width & height) using the byte array
+                ByteArrayInputStream bin = new ByteArrayInputStream(hdr);
+                BitmapFactory.Options options = new BitmapFactory.Options();
+                options.inPreferredConfig = Bitmap.Config.RGB_565;
+                options.inSampleSize = 1;
+                options.inJustDecodeBounds = true;
+                BitmapFactory.decodeStream(bin, null, options);
+                bin.close();
 
-                    // Decode the bitmap
-                    inputStream = new FlushedInputStream(url, contentStream, hdr, hdrlen);
-                    Bitmap bmp = BitmapFactory.decodeStream(inputStream, null, options);
-                    if (bmp == null) {
-                    	Log.e(TAG, "Eek! Failed to decode " + url);
-                    }
-                    return bmp;
-                } finally {
-                    if (inputStream != null) {
-                        inputStream.close();
-                    }
-                    entity.consumeContent();
+                // Calculate subsampling rate
+                int cbBitmap = options.outHeight * options.outWidth * 2;
+                while (cbBitmap >= 256*1024) {
+                    cbBitmap /= 2;
+                    options.inSampleSize++;
+                }
+                options.inJustDecodeBounds = false;
+
+                // Decode the bitmap
+                inputStream = new FlushedInputStream(url, contentStream, hdr, hdrlen);
+                Bitmap bmp = BitmapFactory.decodeStream(inputStream, null, options);
+                if (bmp == null) {
+                    Log.e(TAG, "Eek! Failed to decode " + url);
+                }
+                return bmp;
+            } finally {
+                if (inputStream != null) {
+                    inputStream.close();
                 }
             }
         } catch (IOException e) {
             Log.w(TAG, "I/O error while retrieving bitmap from " + url, e);
-        } catch (IllegalStateException e) {
-            Log.w(TAG, "Incorrect URL: " + url);
         } catch (Exception e) {
             Log.w(TAG, "Error while retrieving bitmap from " + url, e);
         } finally {
-            if ((client instanceof AndroidHttpClient)) {
-                ((AndroidHttpClient) client).close();
+            if (conn != null) {
+                conn.disconnect();
             }
         }
         return null;
@@ -433,7 +405,7 @@ public class ImageCache {
     Semaphore semaphore = new Semaphore(0, true);
     ArrayList<Job> alljobs = new ArrayList<Job>();
     ArrayList<Job> qjobs = new ArrayList<Job>();
-    Handler handler = new Handler();
+    Handler handler = new Handler(android.os.Looper.getMainLooper());
     boolean runThreads = true;
     ArrayList<Thread> threads = new ArrayList<Thread>();
 

@@ -8,10 +8,13 @@ import java.util.Locale;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.preference.PreferenceActivity;
-import android.preference.PreferenceManager;
 
-public class UserPrefs extends PreferenceActivity {
+public class UserPrefs {
+
+	/** Same file the old default shared preferences used. */
+	public static SharedPreferences prefs(Context context) {
+		return context.getSharedPreferences(context.getPackageName() + "_preferences", Context.MODE_PRIVATE);
+	}
 
 	private static final String TAG="UserPrefs";
 	
@@ -25,7 +28,7 @@ public class UserPrefs extends PreferenceActivity {
 	public static int aboutScreenCheckbox = ABOUTSCREEN_FIRST_EVER;
 
 	public static int getAboutScreenCheckbox(Context context) {
-		return PreferenceManager.getDefaultSharedPreferences(context).getInt(PREFKEY_ABOUT_CHECKBOX, ABOUTSCREEN_FIRST_EVER);
+		return prefs(context).getInt(PREFKEY_ABOUT_CHECKBOX, ABOUTSCREEN_FIRST_EVER);
 	}
 	public static void setAboutScreenCheckbox(Context context, int value) {
 		aboutScreenCheckbox = value;
@@ -55,19 +58,19 @@ public class UserPrefs extends PreferenceActivity {
 	}
 
 	static void refresh(Context context) {
-		SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);		
+		SharedPreferences prefs = prefs(context);		
 		aboutScreenCheckbox = prefs.getInt(PREFKEY_ABOUT_CHECKBOX, ABOUTSCREEN_FIRST_EVER);
 		
 	}
 
 	static int getInt(Context context, String key, int defaultVal) {
-		SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);		
+		SharedPreferences prefs = prefs(context);		
 	    int intValue = prefs.getInt(key, defaultVal);
 	    prefs = null;
 	    return intValue; 
 	}
 	static void putInt(Context context, String key, int val) {
-		SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);		
+		SharedPreferences prefs = prefs(context);		
 		SharedPreferences.Editor editor = prefs.edit();
 		editor.putInt(key, val);
 		editor.commit();
@@ -75,7 +78,7 @@ public class UserPrefs extends PreferenceActivity {
 		prefs = null;
 	}
 	static void putLong(Context context, String key, long val) {
-		SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);		
+		SharedPreferences prefs = prefs(context);		
 		SharedPreferences.Editor editor = prefs.edit();
 		editor.putLong(key, val);
 		editor.commit();
@@ -83,7 +86,7 @@ public class UserPrefs extends PreferenceActivity {
 		prefs = null;
 	}
 	static void putBoolean(Context context, String key, boolean val) {
-		SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);		
+		SharedPreferences prefs = prefs(context);		
 		SharedPreferences.Editor editor = prefs.edit();
 		editor.putBoolean(key, val);
 		editor.commit();
@@ -91,7 +94,7 @@ public class UserPrefs extends PreferenceActivity {
 		prefs = null;
 	}
 	static void putString(Context context, String key, String val) {
-		SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);		
+		SharedPreferences prefs = prefs(context);		
 		SharedPreferences.Editor editor = prefs.edit();
 		editor.putString(key, val);
 		editor.commit();

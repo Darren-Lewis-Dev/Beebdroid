@@ -19,8 +19,6 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 
-import org.apache.http.HttpEntity;
-import org.apache.http.HttpResponse;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -88,24 +86,6 @@ public class Utils {
 		return view;
 	}
 
-
-	public static String getHttpResponseText(HttpResponse response) throws IOException {
-		HttpEntity entity = response.getEntity();
-		if (entity == null) {
-			return "";
-		}
-		byte[] sBuffer = new byte[4096];
-		InputStream inputStream = entity.getContent();
-		ByteArrayOutputStream outputStream = new ByteArrayOutputStream(4096);
-	    int readBytes = 0;
-	    int totalBytesRead = 0;
-	    while ((readBytes = inputStream.read(sBuffer)) != -1) {
-	    	outputStream.write(sBuffer, 0, readBytes);
-	    	totalBytesRead += readBytes;
-	    }
-	    entity.consumeContent();
-	    return new String(outputStream.toByteArray());
-	}
 
 	public static String readTextStreamAvailable(InputStream inputStream) throws IOException {
 		byte[] buffer = new byte[4096];

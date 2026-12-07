@@ -6,8 +6,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.apache.http.client.methods.HttpGet;
-import org.apache.http.client.methods.HttpUriRequest;
 import org.json.JSONArray;
 import org.json.JSONException;
 
@@ -40,7 +38,7 @@ import com.nononsenseapps.filepicker.FilePickerFragment;
 public class LoadDisk extends AppCompatActivity implements FilePickerFragment.OnFilePickedListener {
 	private static final String TAG="LoadDisk";
 	
-	private static final String SERVER_ROOT = "http://www.stairwaytohell.com/";
+	private static final String SERVER_ROOT = "https://www.stairwaytohell.com/";
 	//private static final String SERVER_ROOT = "http://www.littlefluffytoys.com/beebdroid/";
 	private static final int ID_DELETE = 1;
 	public static final int ID_RESULT_LOADDISK = 101;
@@ -136,8 +134,8 @@ public class LoadDisk extends AppCompatActivity implements FilePickerFragment.On
         private void refreshOnlineList() {
             downloadTask = new Network.DownloadJsonTask() {
                 @Override
-                protected HttpUriRequest getHttpRequest() {
-                    return new HttpGet(SERVER_ROOT + "beebdroid.json");
+                protected String getUrl() {
+                    return SERVER_ROOT + "beebdroid.json";
                 }
 
                 @Override
@@ -184,14 +182,14 @@ public class LoadDisk extends AppCompatActivity implements FilePickerFragment.On
             final File tmpFile = new File(dir, "tmp.bin");
             Network.DownloadBinaryTask task = new Network.DownloadBinaryTask(tmpFile.getAbsolutePath(), false) {
                 @Override
-                protected HttpUriRequest getHttpRequest() {
-                    return new HttpGet(onlineDiskInfo.diskUrl);
+                protected String getUrl() {
+                    return onlineDiskInfo.diskUrl;
                 }
 
                 @Override
                 protected void onDownloadComplete() {
                     File targetFile = new File(dir, onlineDiskInfo.key);
-                    if (contentType.equals("application/zip")) {
+                    if (contentType.startsWith("application/zip") || onlineDiskInfo.diskUrl.toLowerCase().endsWith(".zip")) {
                         try {
                             Utils.unzip(tmpFile, targetFile, true);
                         } catch (IOException e) {

@@ -14,7 +14,6 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import android.content.Context;
-import android.os.AsyncTask;
 
 /*
  * Packageable - a storage mechanism that's wayyyy faster than SQLite and Serializable
@@ -49,10 +48,8 @@ public abstract class Packageable {
 	}
 	
 	public void save() {
-		new AsyncTask<Integer, Void, Integer>() {
-
-			@Override
-			protected Integer doInBackground(Integer... params) {
+		Network.EXECUTOR.execute(() -> {
+			{
 				PackageOutputStream out = null;
 				try {
 					out = new PackageOutputStream(new FileOutputStream(file));
@@ -67,10 +64,8 @@ public abstract class Packageable {
 				if (out != null) {
 					out.close();
 				}
-				return 1;
 			}
-			
-		}.execute();		
+		});		
 	}
 
 	

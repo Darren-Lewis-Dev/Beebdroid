@@ -25,20 +25,29 @@ import javax.microedition.khronos.egl.EGLDisplay;
 import javax.microedition.khronos.egl.EGLSurface;
 import javax.microedition.khronos.opengles.GL10;
 
+import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResult;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.lifecycle.ViewModelProvider;
+
 import com.littlefluffytoys.beebdroid.ControllerInfo.TriggerAction;
 
 import common.Utils;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.media.AudioAttributes;
 import android.media.AudioFormat;
-import android.media.AudioManager;
 import android.media.AudioTrack;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
-import android.preference.PreferenceManager;
+import android.os.Looper;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.SharedPreferences;
@@ -64,7 +73,7 @@ import android.graphics.Bitmap;
 import android.graphics.Rect;
 
 
-public class Beebdroid extends Activity
+public class Beebdroid extends AppCompatActivity
 {
 	private static final String TAG="Beebdroid";
 	public static boolean use25fps = false;
@@ -76,7 +85,10 @@ public class Beebdroid extends Activity
     int keyboardTextWait;
 	AudioTrack audio;
 	ByteBuffer audiobuff;
-    Handler handler = new Handler();
+    Handler handler = new Handler(Looper.getMainLooper());
+    EmulatorState state;
+    private ActivityResultLauncher<Intent> loadDiskLauncher;
+    private OnBackPressedCallback backCallback;
     BeebView beebView;
     Keyboard keyboard;
     ControllerView controller;
@@ -170,16 +182,9 @@ public class Beebdroid extends Activity
 			return true;
 		}
     	
-    	// If pressed 'back' while game loaded, reset the emulator rather than exit the app
+    	// 'Back' is handled by backCallback (OnBackPressedDispatcher)
     	if (keycode == KeyEvent.KEYCODE_BACK) {
-    		if (diskInfo != null) {
-    	        //bbcInit(model.mem, model.roms, audiobuff, model.info.flags);
-    	        bbcBreak(0);
-    			diskInfo = null;
-    			SavedGameInfo.current = null;
-    			showKeyboard(KeyboardState.KEYBOARD);
-    			return true;
-    		}
+    		return super.onKeyDown(keycode, event);
     	}
     	/*if (keycode == KeyEvent.KEYCODE_SHIFT_LEFT || keycode == KeyEvent.KEYCODE_SHIFT_RIGHT) {
     		shiftDown = true;
@@ -271,16 +276,40 @@ public class Beebdroid extends Activity
         controller = (ControllerView)findViewById(R.id.controller);
         controller.beebdroid = this;
 
-        // See if we're a previous instance of the same activity, or a totally fresh one
-        Beebdroid prev = (Beebdroid)getLastNonConfigurationInstance();
-        if (prev == null) {
+        // Emulator state survives configuration changes in a ViewModel
+        state = new ViewModelProvider(this).get(EmulatorState.class);
+        loadDiskLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                (ActivityResult result) -> onLoadDiskResult(result.getResultCode(), result.getData()));
+        backCallback = new OnBackPressedCallback(false) {
+            @Override
+            public void handleOnBackPressed() {
+                // If a game is loaded, 'back' resets the emulator rather than exiting
+                bbcBreak(0);
+                setDiskInfo(null);
+                SavedGameInfo.current = null;
+                showKeyboard(KeyboardState.KEYBOARD);
+            }
+        };
+        getOnBackPressedDispatcher().addCallback(this, backCallback);
+        applyWindowInsets();
+
+        if (!state.initialised) {
         	InstalledDisks.load(this);
         	audiobuff = ByteBuffer.allocateDirect(2000*2);
-	        audio = new AudioTrack(AudioManager.STREAM_MUSIC, 31250, 
-	        		AudioFormat.CHANNEL_OUT_MONO,
-	        		AudioFormat.ENCODING_PCM_16BIT, 
-	        		16384, 
-	        		AudioTrack.MODE_STREAM);
+	        audio = new AudioTrack.Builder()
+	        		.setAudioAttributes(new AudioAttributes.Builder()
+	        				.setUsage(AudioAttributes.USAGE_GAME)
+	        				.setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+	        				.build())
+	        		.setAudioFormat(new AudioFormat.Builder()
+	        				.setSampleRate(31250)
+	        				.setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+	        				.setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+	        				.build())
+	        		.setBufferSizeInBytes(16384)
+	        		.setTransferMode(AudioTrack.MODE_STREAM)
+	        		.build();
 	        model = new Model();
 	        model.loadRoms(this, Model.SupportedModels[1]);
 	        bbcInit(model.mem, model.roms, audiobuff, 1);
@@ -288,20 +317,22 @@ public class Beebdroid extends Activity
 			//if (UserPrefs.shouldShowSplashScreen(this)) {
 			//	startActivity(new Intent(Beebdroid.this, AboutActivity.class));
 			//}
+			state.initialised = true;
 			processDiskViaIntent();
 		}    	
         else {
-        	model = prev.model;
-        	audio = prev.audio;
-        	audiobuff = prev.audiobuff;
-            diskInfo = prev.diskInfo;
-            last_trigger = prev.last_trigger;
-            keyboardTextWait = prev.keyboardTextWait;
-            keyboardTextEvents = prev.keyboardTextEvents;
-            keyboardShowing = prev.keyboardShowing;
-            currentController = prev.currentController;
+        	model = state.model;
+        	audio = state.audio;
+        	audiobuff = state.audiobuff;
+            diskInfo = state.diskInfo;
+            last_trigger = state.lastTrigger;
+            keyboardTextWait = state.keyboardTextWait;
+            keyboardTextEvents = state.keyboardTextEvents;
+            keyboardShowing = (KeyboardState)state.keyboardShowing;
+            currentController = state.currentController;
 	        bbcInit(model.mem, model.roms, audiobuff, 0);
         }
+        backCallback.setEnabled(diskInfo != null);
         setController(currentController);
         showKeyboard(keyboardShowing);
         
@@ -367,11 +398,12 @@ public class Beebdroid extends Activity
         // Disk image opened via intent (e.g. browser download)
         Uri dataUri = intent.getData();
         if (dataUri != null) {
-        	Toast.makeText(this, "Got data! " + dataUri.toString(), Toast.LENGTH_LONG).show();
-        	if (dataUri.getScheme().equals("file")) {
+        	String scheme = dataUri.getScheme();
+        	if ("file".equals(scheme) || "content".equals(scheme)) {
         		try {
-        			InputStream input = new FileInputStream(dataUri.getPath());
-        			if (dataUri.getLastPathSegment().endsWith(".zip")) {
+        			InputStream input = getContentResolver().openInputStream(dataUri);
+        			String last = dataUri.getLastPathSegment();
+        			if (last != null && last.toLowerCase().endsWith(".zip")) {
         				ZipInputStream in = new ZipInputStream(input);
         				ZipEntry entry = in.getNextEntry();        				
     					Log.d(TAG, "its a zip! " + entry.getName());
@@ -415,8 +447,38 @@ public class Beebdroid extends Activity
 	    return outputStream.toByteArray();
 	}    
     
-    @Override public Object onRetainNonConfigurationInstance() {
-    	return this;
+    /** Copy the fields that must outlive this Activity instance into the ViewModel. */
+    private void saveState() {
+    	state.model = model;
+    	state.audio = audio;
+    	state.audiobuff = audiobuff;
+    	state.diskInfo = diskInfo;
+    	state.lastTrigger = last_trigger;
+    	state.keyboardTextWait = keyboardTextWait;
+    	state.keyboardTextEvents = keyboardTextEvents;
+    	state.keyboardShowing = keyboardShowing;
+    	state.currentController = currentController;
+    }
+
+    private void setDiskInfo(DiskInfo diskInfo) {
+    	this.diskInfo = diskInfo;
+    	if (backCallback != null) {
+    		backCallback.setEnabled(diskInfo != null);
+    	}
+    }
+
+    /** Edge-to-edge: keep content clear of the system bars and display cutouts. */
+    private void applyWindowInsets() {
+    	View root = findViewById(R.id.root);
+    	if (root == null) {
+    		return;
+    	}
+    	ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+    		Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+    				| WindowInsetsCompat.Type.displayCutout());
+    		v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+    		return WindowInsetsCompat.CONSUMED;
+    	});
     }
     
     @Override
@@ -429,6 +491,7 @@ public class Beebdroid extends Activity
     @Override
     public void onPause() {
     	super.onPause();
+    	saveState();
         handler.removeCallbacks(runInt50);
         cancelPendingHints();
     }
@@ -443,8 +506,7 @@ public class Beebdroid extends Activity
     }
     ByteBuffer diskImage;
     
-    @Override
-    public void onActivityResult(int requestCode, int resultCode, Intent data) {
+    private void onLoadDiskResult(int resultCode, Intent data) {
 		int index = -1;
 		if (data != null) {
 			index = data.getIntExtra("index", -1);
@@ -493,9 +555,13 @@ public class Beebdroid extends Activity
 
     }
     private void loadDisk(DiskInfo diskInfo, boolean bootIt) {
-		this.diskInfo = diskInfo;
+		setDiskInfo(diskInfo);
 
 		diskImage = loadFile(diskInfo.getFile());
+		if (diskImage == null) {
+			Toast.makeText(this, "Could not read disk image", Toast.LENGTH_SHORT).show();
+			return;
+		}
 	
 		
 		// Load the disc and do the disc-start stuff
@@ -843,7 +909,7 @@ public class Beebdroid extends Activity
 	public void onOpenClicked(View v) {
         Intent intent = new Intent(this, LoadDisk.class);
         intent.putExtra("startTab", 0);
-        startActivityForResult(intent, ID_LOADDISK);
+        loadDiskLauncher.launch(intent);
         //startDisksActivity((diskInfo == null) ? 0 : 2); // i.e. start on 'Installed' tab if no disk loaded, 'Saved' tab if a disk *is* loaded
 	}
 	
@@ -853,31 +919,36 @@ public class Beebdroid extends Activity
 	/*
 	 * OpenGL help
 	 */
+	private static final int EGL_OPENGL_ES2_BIT = 4;
+
+	/**
+	 * Choose an EGL config that can render GLES2 to a window. Prefers RGB565
+	 * (as the original code did) but falls back to RGB888 on devices that
+	 * no longer offer 565 configs.
+	 */
 	public static EGLConfig getEglConfig565(EGL10 egl, EGLDisplay display) {
-		int[] version = new int[2];
-		egl.eglInitialize(display, version);
-	
-		EGLConfig[] conf = new EGLConfig[100];
-		int[] num_conf = new int[100];
-		egl.eglGetConfigs(display, conf, 100, num_conf);
-	
-		int[] red = new int[1];
-		int[] blue = new int[1];
-		int[] green = new int[1];
-		int[] alpha = new int[1];
-		for(int i = 0; i < 100; i++) {
-			if (conf[i] == null)
-				break;			
-			egl.eglGetConfigAttrib(display, conf[i], EGL10.EGL_RED_SIZE, red);			
-			egl.eglGetConfigAttrib(display, conf[i], EGL10.EGL_BLUE_SIZE, blue);
-			egl.eglGetConfigAttrib(display, conf[i], EGL10.EGL_GREEN_SIZE, green);
-			egl.eglGetConfigAttrib(display, conf[i], EGL10.EGL_ALPHA_SIZE, alpha);
-			android.util.Log.d("Beebdroid", "conf: R:" + red[0] + " G:" + green[0] + " B:" + blue[0] + " A:"+alpha[0]);
-			if (red[0]==5  && green[0]==6 && blue[0]==5) {
-				return conf[i];
-			}									
+		int[][] candidates = {
+			{ EGL10.EGL_RED_SIZE, 5, EGL10.EGL_GREEN_SIZE, 6, EGL10.EGL_BLUE_SIZE, 5,
+			  EGL10.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL10.EGL_SURFACE_TYPE, EGL10.EGL_WINDOW_BIT, EGL10.EGL_NONE },
+			{ EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8,
+			  EGL10.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL10.EGL_SURFACE_TYPE, EGL10.EGL_WINDOW_BIT, EGL10.EGL_NONE },
+		};
+		for (int[] attribs : candidates) {
+			EGLConfig[] configs = new EGLConfig[16];
+			int[] num = new int[1];
+			if (egl.eglChooseConfig(display, attribs, configs, configs.length, num) && num[0] > 0) {
+				// eglChooseConfig sorts larger colour depths first, so look for an exact match
+				int[] v = new int[1];
+				for (int i = 0; i < num[0]; i++) {
+					egl.eglGetConfigAttrib(display, configs[i], EGL10.EGL_RED_SIZE, v);
+					if (v[0] == attribs[1]) {
+						return configs[i];
+					}
+				}
+				return configs[0];
+			}
 		}
-		return null;
+		throw new RuntimeException("No suitable EGL config");
 	}
 
 	
@@ -898,7 +969,7 @@ public class Beebdroid extends Activity
 	
 	private void hintActioned(String hintID) {
 		cancelPendingHints();
-		PreferenceManager.getDefaultSharedPreferences(getApplicationContext()).edit().putBoolean(hintID, true).commit();
+		UserPrefs.prefs(this).edit().putBoolean(hintID, true).apply();
 	}
 	
 	/**
@@ -909,7 +980,7 @@ public class Beebdroid extends Activity
 	 * returns true if hint shown, false if it was already actioned
 	 */
 	private boolean showHint(String hintID, int hintResourceID, int secondsDelay) {
-		final boolean hintActioned = PreferenceManager.getDefaultSharedPreferences(getApplicationContext()).getBoolean(hintID, false);
+		final boolean hintActioned = UserPrefs.prefs(this).getBoolean(hintID, false);
 		if (!hintActioned) {
 			this.hintID = hintID;
 			this.hintResourceID = hintResourceID;
