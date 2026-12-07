@@ -31,8 +31,8 @@ public class Keyboard extends TouchpadsView {
 	public Keyboard(Context context, AttributeSet attrs) {
 		super(context, attrs);
 
-		ledOff = context.getResources().getDrawable(R.drawable.led_off);
-		ledOn = context.getResources().getDrawable(R.drawable.led_on);
+		ledOff = androidx.core.content.res.ResourcesCompat.getDrawable(context.getResources(), R.drawable.led_off, null);
+		ledOn = androidx.core.content.res.ResourcesCompat.getDrawable(context.getResources(), R.drawable.led_on, null);
 		
         addRow();
         add("TAB", null, 1f, BeebKeys.BBCKEY_TAB);

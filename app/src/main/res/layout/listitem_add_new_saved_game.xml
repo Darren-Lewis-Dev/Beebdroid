@@ -12,7 +12,7 @@
 	android:textColor="@android:color/black"
 	android:textSize="18sp"
 	android:gravity="center"
-	android:text="Create New"
+	android:text="@string/saved_create_new"
 	/>
 
 </RelativeLayout>

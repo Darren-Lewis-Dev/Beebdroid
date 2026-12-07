@@ -99,7 +99,7 @@ public class UserPrefs {
 		SharedPreferences prefs = prefs(context);		
 		SharedPreferences.Editor editor = prefs.edit();
 		editor.putInt(key, val);
-		editor.commit();
+		editor.apply();
 		editor = null;
 		prefs = null;
 	}
@@ -107,7 +107,7 @@ public class UserPrefs {
 		SharedPreferences prefs = prefs(context);		
 		SharedPreferences.Editor editor = prefs.edit();
 		editor.putLong(key, val);
-		editor.commit();
+		editor.apply();
 		editor = null;
 		prefs = null;
 	}
@@ -115,7 +115,7 @@ public class UserPrefs {
 		SharedPreferences prefs = prefs(context);		
 		SharedPreferences.Editor editor = prefs.edit();
 		editor.putBoolean(key, val);
-		editor.commit();
+		editor.apply();
 		editor = null;
 		prefs = null;
 	}
@@ -123,7 +123,7 @@ public class UserPrefs {
 		SharedPreferences prefs = prefs(context);		
 		SharedPreferences.Editor editor = prefs.edit();
 		editor.putString(key, val);
-		editor.commit();
+		editor.apply();
 		editor = null;
 		prefs = null;
 	}

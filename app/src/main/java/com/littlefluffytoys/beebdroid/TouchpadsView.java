@@ -61,9 +61,9 @@ public class TouchpadsView extends View {
 
 	public TouchpadsView(Context context, AttributeSet attrs) {
 		super(context, attrs);
-		padDrawable = getResources().getDrawable(R.drawable.key);
-		padDrawableFn = getResources().getDrawable(R.drawable.key_fn);
-		padDrawableHilite = getResources().getDrawable(R.drawable.pad_pressed);
+		padDrawable = androidx.core.content.res.ResourcesCompat.getDrawable(getResources(), R.drawable.key, null);
+		padDrawableFn = androidx.core.content.res.ResourcesCompat.getDrawable(getResources(), R.drawable.key_fn, null);
+		padDrawableHilite = androidx.core.content.res.ResourcesCompat.getDrawable(getResources(), R.drawable.pad_pressed, null);
 		int alpha = (context.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) ? 127:255;
 		padDrawable.setAlpha(alpha);
 		padDrawableFn.setAlpha(alpha);
@@ -108,8 +108,9 @@ public class TouchpadsView extends View {
 		  sb.append("(pid " ).append(event.getPointerId(i));
 		  sb.append(")=" ).append((int) event.getX(i));
 		  sb.append("," ).append((int) event.getY(i));
-		  if (i + 1 < event.getPointerCount())
+		  if (i + 1 < event.getPointerCount()) {
 			 sb.append(";" );
+		  }
 	   }
 	   sb.append("]" );
 	   Log.d("Touch", sb.toString());

@@ -861,7 +861,6 @@ public class Beebdroid extends AppCompatActivity
 	@Override
 	public void onResume() {
 		super.onResume();
-		//showHint("hint_load_disks", R.string.hint_load_disks, 5);
 	}
 
 	@Override
@@ -1388,7 +1387,7 @@ public class Beebdroid extends AppCompatActivity
 		if (now - time_fps >= 1000) {
 			final int shown = fps;
 			if (tvFps != null) {
-				handler.post(() -> tvFps.setText("FPS: " + shown));
+				handler.post(() -> tvFps.setText(getString(R.string.fps, shown)));
 			}
 			fps = 0;
 			skipped = 0;

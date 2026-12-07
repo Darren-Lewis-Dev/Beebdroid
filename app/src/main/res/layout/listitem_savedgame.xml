@@ -10,6 +10,7 @@
 	>
 <ImageView
 	android:id="@+id/image"
+	android:contentDescription="@null"
 	android:layout_width="80dp"
 	android:layout_height="64dp"
 	android:layout_marginRight="8dp"
@@ -51,7 +52,7 @@
 		android:layout_height="fill_parent"
 		android:layout_weight="1"
 		android:layout_marginRight="6dp"
-		android:text="Overwrite"
+		android:text="@string/saved_overwrite"
  		android:focusable="false"
     	android:focusableInTouchMode="false"
     	android:background="@drawable/form_standalone"
@@ -62,7 +63,7 @@
 		android:layout_width="0dp"
 		android:layout_height="fill_parent"
 		android:layout_weight="1"
-		android:text="Restore"
+		android:text="@string/saved_restore"
 		android:focusable="false"
     	android:focusableInTouchMode="false"
     	android:background="@drawable/form_standalone"

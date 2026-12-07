@@ -72,6 +72,7 @@
 
 <ImageView 
 	android:id="@+id/btnInput"
+	android:contentDescription="@string/button_switch_keyboard"
 	android:layout_width="48dp"
 	android:layout_height="48dp"
 	android:background="@drawable/tab"

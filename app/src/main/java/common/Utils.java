@@ -264,7 +264,7 @@ public class Utils {
 			return Long.toString(weeks) + ((weeks==1) ? " week ago" : " weeks ago");
 		}
 		
-		SimpleDateFormat formatter = new SimpleDateFormat("dd-MMM-yy");
+		SimpleDateFormat formatter = new SimpleDateFormat("dd-MMM-yy", java.util.Locale.getDefault());
 		return formatter.format(timestamp);
 	}
 

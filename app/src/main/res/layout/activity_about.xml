@@ -17,6 +17,7 @@
 		    android:layout_height="wrap_content"
 		    android:layout_gravity="center_vertical|center_horizontal"
 		    android:src="@drawable/icon"
+		    android:contentDescription="@null"
 		    android:layout_marginRight="20dp" />
 		    
 	    <LinearLayout
@@ -29,7 +30,7 @@
 				android:layout_width="fill_parent"
 				android:layout_height="wrap_content"
 				android:layout_gravity="center_vertical"
-				android:textSize="20dp"
+				android:textSize="20sp"
 				android:textStyle="bold"
 				android:text="@string/app_name"
 				android:textColor="#000000"
@@ -39,7 +40,7 @@
 				android:layout_width="fill_parent"
 				android:layout_height="wrap_content"
 				android:layout_gravity="center_vertical"
-				android:textSize="15dp"
+				android:textSize="15sp"
 				android:textStyle="bold"
 				android:text="@string/app_name2"
 				android:textColor="#000000"
@@ -48,7 +49,7 @@
 			<TextView 
 				android:layout_width="fill_parent"
 				android:layout_height="wrap_content"
-				android:textSize="13dp"
+				android:textSize="13sp"
 				android:text="@string/about_lft"
 				android:textColor="#000000"
 				android:gravity="center"/>
@@ -56,7 +57,7 @@
 			<TextView
 				android:text="@string/about_lft3"
 				android:autoLink="web"
-				android:textSize="13dp"
+				android:textSize="13sp"
 				android:gravity="center"
 				android:layout_height="wrap_content"
 				android:textColor="#000000"
@@ -81,7 +82,7 @@
 	        <TextView
 				android:layout_width="fill_parent"
 				android:layout_height="wrap_content"
-				android:textSize="11dp"
+				android:textSize="11sp"
 				android:text="@string/about_text0"
 				android:textColor="#000000"
 				android:gravity="center"
@@ -90,7 +91,7 @@
 			<TextView 
 				android:layout_width="fill_parent"
 				android:layout_height="wrap_content"
-				android:textSize="8dp"
+				android:textSize="8sp"
 				android:text="@string/about_copyright"
 				android:textColor="#000000"
 				android:gravity="center"
@@ -99,7 +100,7 @@
 			<TextView 
 				android:layout_width="fill_parent"
 				android:layout_height="wrap_content"
-				android:textSize="8dp"
+				android:textSize="8sp"
 				android:text="@string/about_games"
 				android:textColor="#000000"
 				android:gravity="center"

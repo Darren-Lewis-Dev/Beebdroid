@@ -33,14 +33,14 @@ public class DPad {
 	public static final int FLAG_DOWN = 8;
 	
 	public DPad(Context context) {
-		bkgnd = context.getResources().getDrawable(R.drawable.dpad0);
-		arrowUp = context.getResources().getDrawable(R.drawable.dpad_arrow_up);
-		arrowDown = context.getResources().getDrawable(R.drawable.dpad_arrow_down);
-		arrowLeft = context.getResources().getDrawable(R.drawable.dpad_arrow_left);
-		arrowRight = context.getResources().getDrawable(R.drawable.dpad_arrow_right);
+		bkgnd = androidx.core.content.res.ResourcesCompat.getDrawable(context.getResources(), R.drawable.dpad0, null);
+		arrowUp = androidx.core.content.res.ResourcesCompat.getDrawable(context.getResources(), R.drawable.dpad_arrow_up, null);
+		arrowDown = androidx.core.content.res.ResourcesCompat.getDrawable(context.getResources(), R.drawable.dpad_arrow_down, null);
+		arrowLeft = androidx.core.content.res.ResourcesCompat.getDrawable(context.getResources(), R.drawable.dpad_arrow_left, null);
+		arrowRight = androidx.core.content.res.ResourcesCompat.getDrawable(context.getResources(), R.drawable.dpad_arrow_right, null);
 		joystickMode = false;
 		velocityTracker = VelocityTracker.obtain();
-		//joystick = context.getResources().getDrawable(R.drawable.joystick);
+		//joystick = androidx.core.content.res.ResourcesCompat.getDrawable(context.getResources(), R.drawable.joystick, null);
 	}
 
 	/*@Override

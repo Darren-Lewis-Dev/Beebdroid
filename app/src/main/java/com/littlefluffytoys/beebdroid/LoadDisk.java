@@ -201,7 +201,7 @@ public class LoadDisk extends AppCompatActivity {
                 @Override
                 protected void onDownloadComplete() {
                     File targetFile = new File(dir, onlineDiskInfo.key);
-                    if (contentType.startsWith("application/zip") || onlineDiskInfo.diskUrl.toLowerCase().endsWith(".zip")) {
+                    if (contentType.startsWith("application/zip") || onlineDiskInfo.diskUrl.toLowerCase(java.util.Locale.ROOT).endsWith(".zip")) {
                         try {
                             Utils.unzip(tmpFile, targetFile, true);
                         } catch (IOException e) {

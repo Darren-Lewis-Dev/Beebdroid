@@ -29,7 +29,6 @@
 
 		<activity
 			android:name=".Beebdroid"
-			android:label="Beebdroid"
 			android:exported="true"
 			android:launchMode="singleTask"
 			android:resizeableActivity="true"
