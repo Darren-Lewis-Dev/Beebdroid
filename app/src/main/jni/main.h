@@ -94,15 +94,16 @@ extern VIA sysvia,uservia;
 
 extern int scrsize;
 
-void (*fdccallback)();
-void (*fdcdata)(uint8_t dat);
-void (*fdcspindown)();
-void (*fdcfinishread)();
-void (*fdcnotfound)();
-void (*fdcdatacrcerror)();
-void (*fdcheadercrcerror)();
-void (*fdcwriteprotect)();
-int  (*fdcgetdata)(int last);
+/* Defined in 8271.c */
+extern void (*fdccallback)();
+extern void (*fdcdata)(uint8_t dat);
+extern void (*fdcspindown)();
+extern void (*fdcfinishread)();
+extern void (*fdcnotfound)();
+extern void (*fdcdatacrcerror)();
+extern void (*fdcheadercrcerror)();
+extern void (*fdcwriteprotect)();
+extern int  (*fdcgetdata)(int last);
 
 extern int writeprot[2],fwriteprot[2];
 
@@ -160,7 +161,7 @@ extern uint8_t bakpal[16];
 extern uint8_t ulactrl;
 
 
-struct
+typedef struct DRIVE
 {
         void (*seek)(int drive, int track);
         void (*readsector)(int drive, int sector, int track, int side, int density);
@@ -168,9 +169,27 @@ struct
         void (*readaddress)(int drive, int track, int side, int density);
         void (*format)(int drive, int track, int side, int density);
         void (*poll)();
-} drives[2];
+} DRIVE;
+/* Defined in disc.c */
+extern DRIVE drives[2];
 
-int curdrive;
+extern int curdrive;
+
+/* Functions shared between modules */
+void logvols();
+void updatesystimers();
+void updateusertimers();
+void loaddisc(int drive, int loader, unsigned char* discimg, int cb);
+void closedisc(int drive);
+void givealbuffer(int16_t *buf, int pos, int cb);
+void writesound(uint8_t data);
+void polladc();
+void vblankint();
+void vblankintlow();
+void latchpen();
+void clear_to_color(BITMAP *bitmap, int color);
+void set_palette(int* p);
+void generate_332_palette(int* pal);
 
 
 extern int adcconvert;

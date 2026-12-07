@@ -77,10 +77,10 @@ void log_undef_opcode(M6502* cpu) {
 }
 
 
-#define readmem(x)  ((x<0xfe00) ? cpu->mem[x] : readmem_ex(x))
-#define readword(x) ((x<0xfe00) ? (*((uint16_t*)&(cpu->mem[x]))) : (readmem_ex(x) | (readmem_ex(x+1)<<8)))
+#define readmem(x)  (((x)<0xfe00) ? cpu->mem[(x)] : readmem_ex((x)))
+#define readword(x) (((x)<0xfe00) ? (*((uint16_t*)&(cpu->mem[(x)]))) : (readmem_ex((x)) | (readmem_ex((x)+1)<<8)))
 #define readwordpc() readword(cpu->pc); cpu->pc+=2
-#define writemem(x, val) if (((uint16_t)x)<0x8000u) cpu->mem[x]=val; else writemem_ex(x, val)
+#define writemem(x, val) if (((uint16_t)(x))<0x8000u) cpu->mem[(uint16_t)(x)]=(val); else writemem_ex((x), (val))
 ///#define setzn(v) cpu->p_z=!(v); cpu->p_n=(v)&0x80
 #define SET_FLAG(flag,val) if (val) cpu->p |= flag; else cpu->p &= ~flag
 #define setzn(v) if(v) cpu->p &=~FLAG_Z; else cpu->p|=FLAG_Z;  if ((v)&0x80) cpu->p|=FLAG_N; else cpu->p&=~FLAG_N;
@@ -217,7 +217,6 @@ void reset6502()
 
 
 int adc_bcd(M6502* cpu, uint8_t temp) {
-	LOGI("Doing ADC BCD! %d", temp);
 	register int ah=0;
 	register uint8_t tempb = cpu->a+temp+((cpu->p & FLAG_C)?1:0);
 	if (!tempb)
@@ -239,6 +238,7 @@ int adc_bcd(M6502* cpu, uint8_t temp) {
 		ah&=0xF;
 	}
 	cpu->a=(al&0xF)|(ah<<4);
+	return 0;
 }
 
 int sbc_bcd(M6502* cpu, uint8_t temp) {
@@ -264,6 +264,7 @@ int sbc_bcd(M6502* cpu, uint8_t temp) {
 		ah &= 0xF;
 	}
 	cpu->a=(al&0xF)|((ah&0xF)<<4);
+	return 0;
 }
 
 

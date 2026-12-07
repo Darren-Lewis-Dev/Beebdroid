@@ -36,7 +36,6 @@ uint8_t keys[16][16];
 uint8_t bbckey[16][16];
 uint8_t sdbval;
 int lns;
-int vc,sc;
 
 void updatesysIFR()
 {

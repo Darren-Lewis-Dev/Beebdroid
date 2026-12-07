@@ -47,7 +47,6 @@ void updateuserIFR()
 
 int timerout=1;
 
-int vc,sc;
 
 void updateusertimers()
 {

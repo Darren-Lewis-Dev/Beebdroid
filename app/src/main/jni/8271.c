@@ -6,6 +6,16 @@
 #include "main.h"
 extern M6502* the_cpu;
 
+void (*fdccallback)();
+void (*fdcdata)(uint8_t dat);
+void (*fdcspindown)();
+void (*fdcfinishread)();
+void (*fdcnotfound)();
+void (*fdcdatacrcerror)();
+void (*fdcheadercrcerror)();
+void (*fdcwriteprotect)();
+int  (*fdcgetdata)(int last);
+
 void callback8271();
 void data8271(uint8_t dat);
 void spindown8271();
@@ -103,7 +113,6 @@ int getparams8271()
         }
         return 0;
 /*        printf("Unknown 8271 command %02X\n",i8271.command);
-        dumpregs();
         exit(-1);*/
 }
 uint16_t pc;
@@ -433,7 +442,6 @@ void callback8271()
                 
                 default: break;
                 printf("Unknown 8271 command %02X 3\n",i8271.command);
-                dumpregs();
                 exit(-1);
         }
 }

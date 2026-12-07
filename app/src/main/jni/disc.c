@@ -3,6 +3,9 @@
   
 #include "main.h"
 
+DRIVE drives[2];
+int curdrive;
+
 int motoron,fdctime,disctime,motorspin;
 
 struct
