@@ -46,4 +46,9 @@
     <string name="no_disk_loaded">No disk or tape loaded</string>
     <string name="menu_mouse_joystick">Mouse as joystick</string>
     <string name="menu_pc_letters">PC-style letters</string>
+    <string name="paused">Paused</string>
+    <string name="paused_headphones">Headphones were disconnected.</string>
+    <string name="resume">Resume</string>
+    <string name="menu_pause">Pause</string>
+    <string name="paused_by_menu">The BBC is paused.</string>
 </resources>

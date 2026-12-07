@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android Game Mode (API 33+): let the user pick Performance or Battery
+     saver; the emulator keeps its own 50Hz timing, so the system must not
+     override the frame rate or downscale the picture. -->
+<game-mode-config xmlns:android="http://schemas.android.com/apk/res/android"
+    android:supportsPerformanceGameMode="true"
+    android:supportsBatteryGameMode="true"
+    android:allowGameAngleDriver="true"
+    android:allowGameDownscaling="false"
+    android:allowGameFpsOverride="false" />

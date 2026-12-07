@@ -148,6 +148,7 @@ final class EmulatorThread extends Thread implements SurfaceHolder.Callback {
 	@Override
 	public void run() {
 		Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY);
+		openHintSession();
 		long next = System.nanoTime();
 		try {
 			while (true) {
@@ -198,11 +199,13 @@ final class EmulatorThread extends Thread implements SurfaceHolder.Callback {
 					next = now;      // long stall (e.g. debugger, GC): resync
 				}
 				while (now >= next && frames < MAX_CATCHUP_FRAMES) {
+					long start = System.nanoTime();
 					int trigger = host.bbcRun();
 					host.onFrame(trigger);
 					next += FRAME_NS;
 					frames++;
 					now = System.nanoTime();
+					reportWork(now - start);
 				}
 
 				long sleepNs = next - System.nanoTime();
@@ -222,6 +225,40 @@ final class EmulatorThread extends Thread implements SurfaceHolder.Callback {
 			drainCommands();
 			releaseSurface();
 			releaseEgl();
+			closeHintSession();
+		}
+	}
+
+	// ---- Performance hints (API 31+) -------------------------------------
+	// Tells the CPU governor this thread must finish a frame every 20ms, so
+	// it can pick a suitable clock speed/core instead of guessing.
+
+	private Object hintSession;      // PerformanceHintManager.Session
+
+	private void openHintSession() {
+		if (android.os.Build.VERSION.SDK_INT < 31) {
+			return;
+		}
+		try {
+			android.os.PerformanceHintManager phm = host.getSystemService(android.os.PerformanceHintManager.class);
+			if (phm != null) {
+				hintSession = phm.createHintSession(new int[] {Process.myTid()}, FRAME_NS);
+			}
+		} catch (RuntimeException e) {
+			Log.w(TAG, "No performance hint session", e);
+		}
+	}
+
+	private void reportWork(long ns) {
+		if (hintSession != null && android.os.Build.VERSION.SDK_INT >= 31) {
+			((android.os.PerformanceHintManager.Session) hintSession).reportActualWorkDuration(ns);
+		}
+	}
+
+	private void closeHintSession() {
+		if (hintSession != null && android.os.Build.VERSION.SDK_INT >= 31) {
+			((android.os.PerformanceHintManager.Session) hintSession).close();
+			hintSession = null;
 		}
 	}
 

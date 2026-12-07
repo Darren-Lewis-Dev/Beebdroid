@@ -776,21 +776,30 @@ public class Beebdroid extends AppCompatActivity
      * Returns null rather than crashing if the system refuses, in which case
      * the emulator runs silently.
      */
+    /** BBC sound is generated at 31250Hz, 16-bit mono: 625 samples per frame. */
+    private static final int AUDIO_RATE = 31250;
+    /** About 4 frames (80ms) of buffering: enough to ride out a late frame. */
+    private static final int AUDIO_BUFFER_BYTES = 4 * 625 * 2;
+
     private static AudioTrack createAudioTrack() {
     	try {
-    		return new AudioTrack.Builder()
+    		int min = AudioTrack.getMinBufferSize(AUDIO_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+    		AudioTrack.Builder b = new AudioTrack.Builder()
     				.setAudioAttributes(new AudioAttributes.Builder()
     						.setUsage(AudioAttributes.USAGE_GAME)
     						.setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
     						.build())
     				.setAudioFormat(new AudioFormat.Builder()
-    						.setSampleRate(31250)
+    						.setSampleRate(AUDIO_RATE)
     						.setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
     						.setEncoding(AudioFormat.ENCODING_PCM_16BIT)
     						.build())
-    				.setBufferSizeInBytes(16384)
-    				.setTransferMode(AudioTrack.MODE_STREAM)
-    				.build();
+    				.setBufferSizeInBytes(Math.max(min, AUDIO_BUFFER_BYTES))
+    				.setTransferMode(AudioTrack.MODE_STREAM);
+    		if (Build.VERSION.SDK_INT >= 26) {
+    			b.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY);
+    		}
+    		return b.build();
     	} catch (RuntimeException e) {
     		Log.e(TAG, "Cannot create AudioTrack; running without sound", e);
     		return null;
@@ -832,7 +841,8 @@ public class Beebdroid extends AppCompatActivity
     @Override
     public void onResume() {
     	super.onResume();
-    	emu.setPaused(false);
+    	resumed = true;
+    	updatePaused();
         //showHint("hint_load_disks", R.string.hint_load_disks, 5);
     }
     
@@ -850,19 +860,64 @@ public class Beebdroid extends AppCompatActivity
     			common.Network.EXECUTOR.execute(() -> Model.saveCmos(ctx, cmos));
     		});
     	}
-    	emu.setPaused(true);
+    	resumed = false;
+    	updatePaused();
         cancelPendingHints();
+    }
+
+    private boolean resumed;
+
+    /** Runs the emulator only while it can be seen and the user hasn't paused it. */
+    private void updatePaused() {
+    	emu.setPaused(!resumed || userPaused);
     }
 
     @Override 
     public void onStart() {
     	super.onStart();
     	requestAudioFocus();
+    	androidx.core.content.ContextCompat.registerReceiver(this, noisyReceiver,
+    			new android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+    			androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+    }
+
+    /** Headphones unplugged (or Bluetooth audio lost): pause the game. */
+    private final android.content.BroadcastReceiver noisyReceiver = new android.content.BroadcastReceiver() {
+    	@Override
+    	public void onReceive(Context context, Intent intent) {
+    		if (android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())) {
+    			pauseForUser(getString(R.string.paused_headphones));
+    		}
+    	}
+    };
+
+    /** Paused by the user or by the system on their behalf (e.g. headphones). */
+    private boolean userPaused;
+    private androidx.appcompat.app.AlertDialog pauseDialog;
+
+    void pauseForUser(String why) {
+    	if (userPaused) {
+    		return;
+    	}
+    	userPaused = true;
+    	gamepad.releaseAll();
+    	emu.setPaused(true);
+    	pauseDialog = new androidx.appcompat.app.AlertDialog.Builder(this)
+    			.setTitle(R.string.paused)
+    			.setMessage(why)
+    			.setPositiveButton(R.string.resume, null)
+    			.setOnDismissListener(d -> {
+    				userPaused = false;
+    				pauseDialog = null;
+    				updatePaused();
+    			})
+    			.show();
     }
 
     @Override
     public void onStop() {
     	super.onStop();
+    	unregisterReceiver(noisyReceiver);
     	abandonAudioFocus();
     	onEmu(() -> {
     		if (audio != null) {
@@ -1275,8 +1330,10 @@ public class Beebdroid extends AppCompatActivity
 			state.audio = audio;
 		}
 		byte[] raw = audiobuff.array();
-		audio.write(raw, pos, cb);
-		//audio.flush();
+		// Never block the emulator: if the buffer is full (the sound card's
+		// clock runs a little slower than ours) drop the excess, so latency
+		// stays at a few frames instead of growing.
+		audio.write(raw, pos, cb, AudioTrack.WRITE_NON_BLOCKING);
 		
 
 		if (!playing) {
@@ -1298,6 +1355,8 @@ public class Beebdroid extends AppCompatActivity
 				onOpenClicked(v);
 			} else if (id == R.id.menu_save_state) {
 				openLoadDisk(LoadDisk.TAB_SAVED);
+			} else if (id == R.id.menu_pause) {
+				pauseForUser(getString(R.string.paused_by_menu));
 			} else if (id == R.id.menu_paste) {
 				pasteClipboard();
 			} else if (id == R.id.menu_switch_input) {
