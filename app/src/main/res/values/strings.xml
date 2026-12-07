@@ -23,4 +23,6 @@
     <string name="button_switch_keyboard">Switch keyboard</string>
     <string name="button_load_disk">Load Disk</string>
     <string name="button_about">About</string>
+    <string name="local_disk_explanation">Load a BBC Micro disk image (.ssd, .dsd or a .zip containing one) from this device or a cloud drive.</string>
+    <string name="local_disk_choose">Choose disk image…</string>
 </resources>

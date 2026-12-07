@@ -37,6 +37,16 @@
 				<data android:host="*" />
 			</intent-filter>
 
+			<!-- Disk images shared or opened from other apps (content:// URIs) -->
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:scheme="content" />
+				<data android:mimeType="application/octet-stream" />
+				<data android:mimeType="application/zip" />
+				<data android:mimeType="application/x-acorn-ssd" />
+			</intent-filter>
+
 		</activity>
 
 		<activity

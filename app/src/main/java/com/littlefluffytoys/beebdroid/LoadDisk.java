@@ -32,10 +32,20 @@ import android.widget.ListView;
 import android.widget.Toast;
 
 
-import com.nononsenseapps.filepicker.FilePickerFragment;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
+import android.view.LayoutInflater;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.fragment.app.Fragment;
+
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 
 
-public class LoadDisk extends AppCompatActivity implements FilePickerFragment.OnFilePickedListener {
+public class LoadDisk extends AppCompatActivity {
 	private static final String TAG="LoadDisk";
 	
 	private static final String SERVER_ROOT = "https://www.stairwaytohell.com/";
@@ -236,14 +246,9 @@ public class LoadDisk extends AppCompatActivity implements FilePickerFragment.On
                 mTabHost.newTabSpec("games").setIndicator("Games", null),
                 GamesListFragment.class, null);
 
-        Bundle b = new Bundle();
-        b.putBoolean(FilePickerFragment.KEY_ALLOW_DIR_CREATE, false);
-        b.putBoolean(FilePickerFragment.KEY_ALLOW_MULTIPLE, false);
-        b.putInt(FilePickerFragment.KEY_MODE, FilePickerFragment.MODE_FILE);
-
         mTabHost.addTab(
                 mTabHost.newTabSpec("local").setIndicator("Local", null),
-                FilePickerFragment.class, b);
+                LocalDiskFragment.class, null);
 
         //TabSpec spec = mTabHost.newTabSpec(tag);
 
@@ -378,12 +383,117 @@ public class LoadDisk extends AppCompatActivity implements FilePickerFragment.On
         finish();
     }
 
-    public  void onFilePicked(Uri file) {
-        DiskInfo localDisk = new DiskInfo();
-        localDisk.key = file.toString();
-        LoadDisk.selectedDisk = localDisk;
-        setResult(ID_RESULT_LOADDISK);
-        finish();
+    /**
+     * "Local" tab: picks a disk image with the Storage Access Framework and
+     * copies it into app-private storage, so no storage permission is needed.
+     */
+    public static class LocalDiskFragment extends Fragment {
+        private ActivityResultLauncher<String[]> openDocument;
+
+        @Override
+        public void onCreate(Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            openDocument = registerForActivityResult(
+                    new ActivityResultContracts.OpenDocument(), this::onDocumentPicked);
+        }
+
+        @Override
+        public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
+            View view = inflater.inflate(R.layout.fragment_local_disk, container, false);
+            view.findViewById(R.id.choose_disk).setOnClickListener(
+                    v -> openDocument.launch(new String[] {"*/*"}));
+            return view;
+        }
+
+        private void onDocumentPicked(Uri uri) {
+            if (uri == null || getActivity() == null) {
+                return;
+            }
+            final Activity activity = getActivity();
+            final String name = displayName(activity, uri);
+            Network.EXECUTOR.execute(() -> {
+                String error = null;
+                DiskInfo disk = null;
+                try {
+                    disk = importDisk(activity, uri, name);
+                } catch (IOException e) {
+                    error = "Could not load " + name + ": " + e.getMessage();
+                }
+                final DiskInfo result = disk;
+                final String errorText = error;
+                Network.MAIN.post(() -> {
+                    if (activity.isFinishing()) {
+                        return;
+                    }
+                    if (result == null) {
+                        Toast.makeText(activity, errorText, Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    // InstalledDisks is only touched on the main thread
+                    DiskInfo existing = InstalledDisks.getByKey(result.key);
+                    selectedDisk = (existing != null) ? existing : InstalledDisks.add(result);
+                    activity.setResult(ID_RESULT_LOADDISK);
+                    activity.finish();
+                });
+            });
+        }
+
+        private static String displayName(Activity activity, Uri uri) {
+            try (Cursor c = activity.getContentResolver().query(uri,
+                    new String[] {OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                if (c != null && c.moveToFirst()) {
+                    String n = c.getString(0);
+                    if (!TextUtils.isEmpty(n)) {
+                        return n;
+                    }
+                }
+            } catch (Exception e) {
+                // fall through
+            }
+            String last = uri.getLastPathSegment();
+            return (last != null) ? last : "disk.ssd";
+        }
+
+        /** Copies (and unzips if needed) the picked file into app storage. */
+        private static DiskInfo importDisk(Activity activity, Uri uri, String name) throws IOException {
+            File dir = new File(activity.getFilesDir(), "local");
+            if (!dir.isDirectory() && !dir.mkdirs()) {
+                throw new IOException("cannot create " + dir);
+            }
+            String safeName = name.replaceAll("[^A-Za-z0-9._-]", "_");
+            File tmp = new File(dir, safeName + ".tmp");
+            try (InputStream in = activity.getContentResolver().openInputStream(uri);
+                 OutputStream out = new FileOutputStream(tmp)) {
+                if (in == null) {
+                    throw new IOException("cannot open");
+                }
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) != -1) {
+                    out.write(buf, 0, n);
+                }
+            }
+            String baseName = safeName;
+            File target;
+            if (safeName.toLowerCase().endsWith(".zip")) {
+                baseName = safeName.substring(0, safeName.length() - 4);
+                target = new File(dir, baseName);
+                Utils.unzip(tmp, target, true);
+            } else {
+                target = new File(dir, safeName);
+                if (target.exists()) {
+                    target.delete();
+                }
+                if (!tmp.renameTo(target)) {
+                    throw new IOException("cannot save disk image");
+                }
+            }
+            DiskInfo disk = new DiskInfo();
+            disk.key = "local/" + target.getName();
+            disk.title = baseName;
+            disk.publisher = "Local file";
+            return disk;
+        }
     }
 
 }

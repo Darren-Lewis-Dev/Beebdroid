@@ -422,31 +422,17 @@ public class Beebdroid extends AppCompatActivity
     	
     }
     private static byte[] readInputStream(InputStream inputStream) throws IOException {
-		byte[] buffer = new byte[4096];
-		ByteArrayOutputStream outputStream = new ByteArrayOutputStream(4096);
-		
-		// Do the first byte via a blocking read
-		outputStream.write(inputStream.read());
-		
-		// Slurp the rest
-		int available = 0;//inputStream.available();
-		boolean run = true;
-	    while (run && (available = inputStream.available()) > 0) {
-	    	//Log.d(TAG, "slurp " + available);
-	    	while (available>0) {
-		    	int cbToRead = Math.min(buffer.length, available);
-		    	int cbRead = inputStream.read(buffer, 0, cbToRead);
-		    	if (cbRead <= 0) {
-		    		run = false;
-		    		break;
-		    	}
-		    	outputStream.write(buffer, 0, cbRead);
-		    	available -= cbRead;
-	    	}
-	    }
-	    return outputStream.toByteArray();
-	}    
-    
+		// Read to EOF. The old available()-based loop could stop early on
+		// content:// and network streams.
+		byte[] buffer = new byte[16384];
+		ByteArrayOutputStream outputStream = new ByteArrayOutputStream(16384);
+		int n;
+		while ((n = inputStream.read(buffer)) != -1) {
+			outputStream.write(buffer, 0, n);
+		}
+		return outputStream.toByteArray();
+	}
+
     /** Copy the fields that must outlive this Activity instance into the ViewModel. */
     private void saveState() {
     	state.model = model;

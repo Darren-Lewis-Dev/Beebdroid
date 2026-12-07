@@ -17,7 +17,7 @@
         </FrameLayout>
 
         <LinearLayout
-            android:id="@+id/nnf_button_container"
+            android:id="@+id/button_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="#ffc0c0c0"

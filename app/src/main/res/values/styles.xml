@@ -14,21 +14,4 @@
     </style>
 
 
-    <style name="NNF_BaseTheme" parent="Theme.AppCompat.DialogWhenLarge">
-        <!-- You can override this in your sub theme -->
-        <item name="nnf_toolbarTheme">@style/ThemeOverlay.AppCompat.ActionBar</item>
-
-        <!-- These are important. Handled by toolbar. -->
-        <item name="windowActionBar">false</item>
-        <item name="android:windowNoTitle">true</item>
-    </style>
-
-    <style name="NNF_BaseTheme.Light" parent="Theme.AppCompat.Light.DialogWhenLarge">
-        <!-- You can override this in your sub theme -->
-        <item name="nnf_toolbarTheme">@style/ThemeOverlay.AppCompat.ActionBar</item>
-
-        <!-- These are important. Handled by toolbar. -->
-        <item name="windowActionBar">false</item>
-        <item name="android:windowNoTitle">true</item>
-    </style>
 </resources>
