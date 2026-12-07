@@ -6,6 +6,7 @@
 
 #include "main.h"
 #include "mem.h"
+#include "tape.h"
 #include <GLES2/gl2.h>
 #include <GLES2/gl2ext.h>
 
@@ -54,6 +55,7 @@ jint JNI_OnLoad(JavaVM *jvm, void *reserved) {
 }
 void reset_all() {
 	mem_reset();
+	tape_reset();
 	disc_reset();
 	ssd_reset();
 	reset6502();
@@ -76,6 +78,18 @@ JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcBreak(JN
 
 }
 
+
+/* Insert a UEF tape image (path to a file in app storage). */
+JNIEXPORT jboolean JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcLoadTape(JNIEnv * env, jobject  obj, jstring jpath) {
+	const char* path = (*env)->GetStringUTFChars(env, jpath, 0);
+	int ok = tape_load(path);
+	(*env)->ReleaseStringUTFChars(env, jpath, path);
+	return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcSetFastTape(JNIEnv * env, jobject  obj, jint fast) {
+	tape_fast = fast ? 1 : 0;
+}
 
 /*
  * Select the machine type (MODEL_B / MODEL_BPLUS / MODEL_MASTER, see mem.h)

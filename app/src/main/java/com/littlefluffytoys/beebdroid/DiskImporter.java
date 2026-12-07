@@ -78,9 +78,10 @@ public final class DiskImporter {
 				extracted = tempFile(context);
 				diskName = unzipDisk(source, extracted, name);
 			}
-			if (extracted.length() == 0 || extracted.length() > MAX_DISK_BYTES) {
+			long limit = isTape(diskName) ? MAX_ZIP_BYTES : MAX_DISK_BYTES;
+			if (extracted.length() == 0 || extracted.length() > limit) {
 				extracted.delete();
-				throw new IOException(name + " is not a BBC Micro disk image");
+				throw new IOException(name + " is not a BBC Micro disk or tape image");
 			}
 			File target = new File(dir, safeName(diskName));
 			if (target.exists()) {
@@ -106,6 +107,11 @@ public final class DiskImporter {
 	public static DiskInfo register(DiskInfo disk) {
 		DiskInfo existing = InstalledDisks.getByKey(disk.key);
 		return (existing != null) ? existing : InstalledDisks.add(disk);
+	}
+
+	/** True for UEF cassette images. */
+	public static boolean isTape(String key) {
+		return key != null && key.toLowerCase(Locale.ROOT).endsWith(".uef");
 	}
 
 	/** True for double-sided (interleaved) .dsd images. */
@@ -165,7 +171,7 @@ public final class DiskImporter {
 					first = n;
 				}
 				String lower = n.toLowerCase(Locale.ROOT);
-				if (lower.endsWith(".ssd") || lower.endsWith(".dsd")) {
+				if (lower.endsWith(".ssd") || lower.endsWith(".dsd") || lower.endsWith(".uef")) {
 					chosen = n;
 					break;
 				}
@@ -182,7 +188,7 @@ public final class DiskImporter {
 			ZipEntry e;
 			while ((e = zin.getNextEntry()) != null) {
 				if (chosen.equals(e.getName())) {
-					copyLimited(zin, out, MAX_DISK_BYTES);
+					copyLimited(zin, out, MAX_ZIP_BYTES);
 					break;
 				}
 			}

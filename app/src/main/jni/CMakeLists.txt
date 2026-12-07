@@ -19,6 +19,7 @@ add_library(bbcmicro SHARED
     sound.c
     ssd.c
     sysvia.c
+    tape.c
     uservia.c
     video.c
 )

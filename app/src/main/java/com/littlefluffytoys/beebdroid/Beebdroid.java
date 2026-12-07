@@ -124,6 +124,8 @@ public class Beebdroid extends AppCompatActivity
     public native int bbcGetThumbnail(Bitmap bmp);
     public native void bbcSetJoystick(int stick, int x, int y, int fire);
     public native void bbcSetMachine(int machine, int swramMask);
+    public native boolean bbcLoadTape(String path);
+    public native void bbcSetFastTape(int fast);
 
     long time_fps;
 
@@ -885,6 +887,10 @@ public class Beebdroid extends AppCompatActivity
     }
     private void loadDisk(DiskInfo diskInfo, boolean bootIt) {
 		setDiskInfo(diskInfo);
+		if (DiskImporter.isTape(diskInfo.key)) {
+			loadTape(diskInfo, bootIt);
+			return;
+		}
 
 		final ByteBuffer img = loadFile(diskInfo.getFile());
 		if (img == null) {
@@ -926,6 +932,25 @@ public class Beebdroid extends AppCompatActivity
 		
     }
     
+    /** Inserts a UEF tape; when booting, resets and types *TAPE then CHAIN"". */
+    private void loadTape(DiskInfo tape, boolean bootIt) {
+    	final String path = tape.getFile().getAbsolutePath();
+    	final boolean reset = bootIt;
+    	onEmu(() -> {
+    		if (reset) {
+    			bbcBreak(0);
+    		}
+    		if (!bbcLoadTape(path)) {
+    			handler.post(() -> Toast.makeText(this, "Could not read tape image", Toast.LENGTH_SHORT).show());
+    		}
+    	});
+    	if (bootIt) {
+    		handler.postDelayed(() -> typeText("*TAPE\nCHAIN\"\"\n"), 1500);
+    	}
+    	setController(Controllers.DEFAULT_CONTROLLER);
+    	showKeyboard(KeyboardState.KEYBOARD);
+    }
+
     private void setController(ControllerInfo controllerInfo) {
     	currentController = controllerInfo;
    		controller.setController(controllerInfo);

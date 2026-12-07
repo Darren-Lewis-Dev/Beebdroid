@@ -9,6 +9,7 @@
 
 #include "main.h"
 #include "mem.h"
+#include "tape.h"
 
 
 M6502 acpu;
@@ -83,7 +84,8 @@ uint8_t readmem_ex_real(uint16_t addr) {
         switch (addr&~3)
         {
                 case 0xFE00: case 0xFE04: return readcrtc(addr);
-                case 0xFE08: case 0xFE0C: /*return readacia(addr);*/break;
+                case 0xFE08: case 0xFE0C: return acia_read(addr);
+                case 0xFE10: case 0xFE14: return serial_read(addr);
                 //case 0xFE18: if (MASTER) return readadc(addr); break;
                 case 0xFE40: case 0xFE44: case 0xFE48: case 0xFE4C:
                 case 0xFE50: case 0xFE54: case 0xFE58: case 0xFE5C:
@@ -135,8 +137,8 @@ LOGF("writemem_ex! addr=%04X val=%02X", addr, val16);
 	switch (addr&~3)
 	{
 			case 0xFE00: case 0xFE04: writecrtc(addr,val); break;
-			case 0xFE08: case 0xFE0C: /*writeacia(addr,val);*/ break;
-			case 0xFE10: case 0xFE14: /*writeserial(addr,val);*/ break;
+			case 0xFE08: case 0xFE0C: acia_write(addr,val); break;
+			case 0xFE10: case 0xFE14: serial_write(addr,val); break;
 			//case 0xFE18: if (MASTER) writeadc(addr,val); break;
 			case 0xFE20: writeula(addr,val); break;
 			//case 0xFE24: if (MASTER) write1770(addr,val); else writeula(addr,val); break;
@@ -304,6 +306,7 @@ void do_poll(M6502* cpu, int c) {
 
 	if (otherstuffcount<=0) {
 		otherstuffcount+=128;
+		tape_tick();
 		logvols();
 		if (motorspin) {
 			motorspin--;
