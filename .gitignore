@@ -40,3 +40,7 @@ build/
 *.ipr
 *~
 *.swp
+
+# CMake / NDK
+.cxx/
+.kotlin/

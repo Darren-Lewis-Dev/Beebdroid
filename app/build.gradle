@@ -1,59 +1,43 @@
-import org.apache.tools.ant.taskdefs.condition.Os
-
-apply plugin: 'com.android.application'
+plugins {
+    id 'com.android.application'
+}
 
 android {
-    compileSdkVersion 23
-    buildToolsVersion '23.0'
+    namespace 'com.littlefluffytoys.beebdroid'
+    compileSdk 37
+    ndkVersion '30.0.16248370'
+
     defaultConfig {
-        applicationId "com.littlefluffytoys.beebdroid"
-        targetSdkVersion 23
-        minSdkVersion 13
-    }
-    useLibrary 'org.apache.http.legacy'
-    sourceSets.main {
-        jniLibs.srcDir 'src/main/libs' //set .so files location to libs instead of jniLibs
-        jni.srcDirs = [] //disable automatic ndk-build call
-    }
-    // add a task that calls regular ndk-build(.cmd) script from app directory
-    task ndkBuild(type: Exec) {
-        if (Os.isFamily(Os.FAMILY_WINDOWS)) {
-            commandLine 'ndk-build.cmd', '-C', file('src/main').absolutePath
-        } else {
-            commandLine '/Users/reuben/android/sdk/ndk-bundle/ndk-build', '-C', file('src/main').absolutePath
+        applicationId 'com.littlefluffytoys.beebdroid'
+        minSdk 24
+        targetSdk 37
+        versionCode 18
+        versionName '2.1'
+
+        ndk {
+            abiFilters 'arm64-v8a', 'x86_64', 'armeabi-v7a'
         }
     }
-    // add this task as a dependency of Java compilation
-    tasks.withType(JavaCompile) {
-        compileTask -> compileTask.dependsOn ndkBuild
+
+    useLibrary 'org.apache.http.legacy'
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
+
     buildTypes {
         release {
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.txt'
-        }
-    }
-    productFlavors {
-        ouya {
-            minSdkVersion 14
-            dependencies {
-                compile 'ouya:ouya-sdk:+' // You can replace "+" with a specific version number
-            }
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
         }
     }
 }
 
 dependencies {
-    compile 'com.android.support:appcompat-v7:23.0.1'
-    compile 'com.android.support:recyclerview-v7:23.0.1'
-    compile 'com.android.support:support-annotations:23.0.1'
-    compile 'com.android.support:support-v13:23.0.1'
-    compile 'com.android.support:support-v4:23.0.1'
+    implementation 'androidx.appcompat:appcompat:1.8.0'
+    implementation 'androidx.recyclerview:recyclerview:1.4.0'
+    implementation 'androidx.annotation:annotation:1.11.0'
+    implementation 'androidx.core:core:1.19.1'
+    implementation 'androidx.fragment:fragment:1.9.1'
 }
-
-repositories {
-    maven {
-        url "http://maven.ouya.tv/"
-    }
-}
-

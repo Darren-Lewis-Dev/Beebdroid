@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-import junit.framework.Assert;
 
 import org.apache.http.HttpEntity;
 import org.apache.http.HttpResponse;
@@ -196,7 +195,7 @@ public class Utils {
 		public V put(K k, V v) {
 			array.add(v);
 			v = super.put(k, v);
-			Assert.assertTrue(size()==array.size()); // Broken? Change this function to not allow duplicate entries in this.array
+			if (size()!=array.size()) throw new IllegalStateException("duplicate key"); // Broken? Change this function to not allow duplicate entries in this.array
 			return v;
 		}
 		
