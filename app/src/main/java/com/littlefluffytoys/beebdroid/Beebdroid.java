@@ -884,6 +884,10 @@ public class Beebdroid extends AppCompatActivity
 				break;
 			}
 			info = SavedGameInfo.savedGames.get(index);
+			// Switch to the machine the state was saved on
+			if (info.machineIndex != UserPrefs.getMachine(this)) {
+				selectMachine(info.machineIndex);
+			}
 			if (info.diskInfo != null) {
 				loadDisk(info.diskInfo, false);
 			}

@@ -18,9 +18,43 @@ public class InstalledDisks {
 	private static Map<String, DiskInfo> map = new HashMap<String, DiskInfo>();
 	
 	public static void load(Context context) {
-		packageable.load(context, new File(context.getCacheDir(), "disks.dat"), CURRENT_VERSION);		
+		// The index used to live in the cache directory, which Android may
+		// clear; move it to app files (also included in Auto Backup).
+		File index = new File(context.getFilesDir(), "disks.dat");
+		File legacy = new File(context.getCacheDir(), "disks.dat");
+		if (!index.exists() && legacy.exists() && !legacy.renameTo(index)) {
+			index = legacy;
+		}
+		packageable.load(context, index, CURRENT_VERSION);
+		map.clear();
 		for (DiskInfo disk : disks) {
 			map.put(disk.key, disk);
+		}
+		rescanLocal(context);
+	}
+
+	/** Re-adds imported disks/tapes whose index entries were lost. */
+	private static void rescanLocal(Context context) {
+		File[] files = new File(context.getFilesDir(), "local").listFiles();
+		if (files == null) {
+			return;
+		}
+		boolean added = false;
+		for (File f : files) {
+			String key = "local/" + f.getName();
+			if (f.isFile() && !f.getName().endsWith(".tmp") && !map.containsKey(key)) {
+				DiskInfo disk = new DiskInfo();
+				disk.key = key;
+				int dot = f.getName().lastIndexOf('.');
+				disk.title = (dot > 0) ? f.getName().substring(0, dot) : f.getName();
+				disk.publisher = "Local file";
+				disks.add(disk);
+				map.put(key, disk);
+				added = true;
+			}
+		}
+		if (added) {
+			packageable.save();
 		}
 	}
 	public static int getCount() {

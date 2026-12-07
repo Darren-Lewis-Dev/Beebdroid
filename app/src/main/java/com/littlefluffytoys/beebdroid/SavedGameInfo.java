@@ -38,6 +38,8 @@ public class SavedGameInfo {
 	public DiskInfo diskInfo;
 	public Bitmap thumbnail;
 	public long offsetToMachineData;
+	/** Model.SupportedModels index the state was saved on. */
+	public int machineIndex;
 	public long timestamp;
 	
 	
@@ -66,7 +68,7 @@ public class SavedGameInfo {
 				
 				// Version number
 				int version = din.readInt();
-				if (version != 1) {
+				if (version != 1 && version != 2) {
 					Log.e("Beebdroid", "Can't decode saved game file. Version incompatible.");
 					din.close();
 					continue;
@@ -78,6 +80,8 @@ public class SavedGameInfo {
 					info.diskInfo = InstalledDisks.getByKey(diskName);
 					// TODO: if disk uninstalled, panic
 				}
+				// Version 2 records the machine (Model.SupportedModels index)
+				info.machineIndex = (version >= 2) ? din.readInt() : 0;
 				info.offsetToMachineData =  fin.getChannel().position();
 				
 				int cbMachine = din.readInt();
@@ -172,16 +176,21 @@ public class SavedGameInfo {
 		final Bitmap thumb = thumbnail;
 		final File file = new File(beebdroid.getFilesDir(), filename);
 		final Context appContext = beebdroid.getApplicationContext();
+		final int machineIdx = UserPrefs.getMachine(appContext);
+		machineIndex = machineIdx;
 		current = this;
 		common.Network.EXECUTOR.execute(() -> {
 			String error = null;
 			try (FileOutputStream fileOut = new FileOutputStream(file);
 			     DataOutputStream dout = new DataOutputStream(fileOut)) {
 				// Start with version number
-				dout.writeInt(1);
+				dout.writeInt(2);
 
 				// Disk name
 				dout.writeUTF(diskName);
+
+				// Machine
+				dout.writeInt(machineIdx);
 
 				// Machine data, preceded by its length
 				dout.flush();

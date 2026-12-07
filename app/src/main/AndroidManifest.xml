@@ -12,7 +12,10 @@
 		android:theme="@style/Theme.AppTheme"
 		android:icon="@drawable/icon"
 		android:name=".App"
-		android:enableOnBackInvokedCallback="true">
+		android:enableOnBackInvokedCallback="true"
+		android:allowBackup="true"
+		android:fullBackupContent="@xml/backup_rules"
+		android:dataExtractionRules="@xml/data_extraction_rules">
 
 		<activity
 			android:name=".Beebdroid"
