@@ -108,6 +108,7 @@ public class Beebdroid extends AppCompatActivity
     // JNI interface
     public native void bbcInit(ByteBuffer mem, ByteBuffer roms, ByteBuffer audiob, int flags);
     public native void bbcBreak(int flags);
+    public native void bbcPressBreak(int flags);
     public native void bbcExit();
     public native int bbcRun();
     public native int bbcInitGl(int width, int height);
@@ -175,6 +176,17 @@ public class Beebdroid extends AppCompatActivity
     
     
     /**
+     * The BREAK key (soft reset). With ctrl: Ctrl+BREAK (hard reset).
+     * With shift: SHIFT+BREAK (boot the disc).
+     */
+    public void pressBreak(boolean ctrl, boolean shift) {
+    	bbcPressBreak((ctrl ? 1 : 0) | (shift ? 2 : 0));
+    	if (ctrl) {
+    		Toast.makeText(this, "CTRL+BREAK", Toast.LENGTH_SHORT).show();
+    	}
+    }
+
+    /**
      * Route keys that map to BBC keys straight to the emulator, before any
      * focused view sees them. Otherwise, with a hardware or Bluetooth
      * keyboard, ENTER/SPACE "click" the focused toolbar button.
@@ -182,6 +194,13 @@ public class Beebdroid extends AppCompatActivity
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
     	int keycode = event.getKeyCode();
+    	if (keycode == KeyEvent.KEYCODE_BREAK) {
+    		// Pause/Break on a PC or Bluetooth keyboard
+    		if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+    			pressBreak(event.isCtrlPressed(), event.isShiftPressed());
+    		}
+    		return true;
+    	}
     	if (lookup(keycode) != NO_BBC_KEY) {
     		if (event.getAction() == KeyEvent.ACTION_DOWN) {
     			return onKeyDown(keycode, event);
@@ -207,6 +226,9 @@ public class Beebdroid extends AppCompatActivity
      * keyboard and controllers.
      */
     public void bbcKey(int scancode, int flags, int down) {
+    	if (scancode == BeebKeys.BBCKEY_BREAK) {
+    		return; // not in the key matrix; see pressBreak()
+    	}
     	if (down != 0) {
     		keyDownTimes.put(scancode, android.os.SystemClock.uptimeMillis());
     		bbcKeyEvent(scancode, flags, 1);
@@ -822,6 +844,27 @@ public class Beebdroid extends AppCompatActivity
     	case KeyEvent.KEYCODE_SLASH: return 0x68;
     	case KeyEvent.KEYCODE_PLUS: return 0x157;
     	case KeyEvent.KEYCODE_COMMA: return 0x66;
+    	case KeyEvent.KEYCODE_CTRL_LEFT:
+    	case KeyEvent.KEYCODE_CTRL_RIGHT: return BeebKeys.BBCKEY_CTRL;
+    	case KeyEvent.KEYCODE_ESCAPE: return BeebKeys.BBCKEY_ESCAPE;
+    	case KeyEvent.KEYCODE_TAB: return BeebKeys.BBCKEY_TAB;
+    	case KeyEvent.KEYCODE_CAPS_LOCK: return BeebKeys.BBCKEY_CAPS;
+    	case KeyEvent.KEYCODE_DPAD_LEFT: return BeebKeys.BBCKEY_ARROW_LEFT;
+    	case KeyEvent.KEYCODE_DPAD_RIGHT: return BeebKeys.BBCKEY_ARROW_RIGHT;
+    	case KeyEvent.KEYCODE_DPAD_UP: return BeebKeys.BBCKEY_ARROW_UP;
+    	case KeyEvent.KEYCODE_DPAD_DOWN: return BeebKeys.BBCKEY_ARROW_DOWN;
+    	case KeyEvent.KEYCODE_MOVE_END: return BeebKeys.BBCKEY_COPY;
+    	// PC F1-F9 -> BBC f1-f9, F10 -> f0 (as in B-em and BeebEm)
+    	case KeyEvent.KEYCODE_F1: return BeebKeys.BBCKEY_F1;
+    	case KeyEvent.KEYCODE_F2: return BeebKeys.BBCKEY_F2;
+    	case KeyEvent.KEYCODE_F3: return BeebKeys.BBCKEY_F3;
+    	case KeyEvent.KEYCODE_F4: return BeebKeys.BBCKEY_F4;
+    	case KeyEvent.KEYCODE_F5: return BeebKeys.BBCKEY_F5;
+    	case KeyEvent.KEYCODE_F6: return BeebKeys.BBCKEY_F6;
+    	case KeyEvent.KEYCODE_F7: return BeebKeys.BBCKEY_F7;
+    	case KeyEvent.KEYCODE_F8: return BeebKeys.BBCKEY_F8;
+    	case KeyEvent.KEYCODE_F9: return BeebKeys.BBCKEY_F9;
+    	case KeyEvent.KEYCODE_F10: return BeebKeys.BBCKEY_F0;
     	//case KeyEvent.KEYCODE_GRAVE: return 0x??;
     	//case KeyEvent.KEYCODE_LEFT_BRACKET: return 0x??;
     	//case KeyEvent.KEYCODE_RIGHT_BRACKET: return 0x??;

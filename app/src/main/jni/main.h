@@ -206,6 +206,7 @@ extern int defaultwriteprot;
 extern int idecallback;
 extern int vidchange;
 extern int autoboot;
+extern int ctrlboot;
 extern int ideenable;
 
 #endif

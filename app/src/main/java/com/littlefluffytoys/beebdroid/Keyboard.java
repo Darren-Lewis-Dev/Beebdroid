@@ -46,7 +46,23 @@ public class Keyboard extends TouchpadsView {
         add("f7", null, 1f, BeebKeys.BBCKEY_F7, 1);
         add("f8", null, 1f, BeebKeys.BBCKEY_F8, 1);
         add("f9", null, 1f, BeebKeys.BBCKEY_F9, 1);
-        add("BREAK", null, 1f, BeebKeys.BBCKEY_BREAK);
+        breakKey = add("BREAK", null, 1f, BeebKeys.BBCKEY_BREAK);
+        breakKey.listener = new KeyListener() {
+			@Override
+			public void onKeyPressed(boolean pressed) {
+				if (pressed) {
+					breakLongPressed = false;
+					postDelayed(longPressBreak, LONG_PRESS_BREAK_MS);
+					return;
+				}
+				removeCallbacks(longPressBreak);
+				if (!breakLongPressed && beebdroid != null) {
+					// CTRL held on screen (or SHIFT latched) gives CTRL/SHIFT+BREAK
+					beebdroid.pressBreak(ctrlKey != null && ctrlKey.pressed, shiftPressed);
+				}
+				defaultOnKeyPressed(breakKey, false);
+			}
+        };
         addRow();
         add("ESC", null, 1f, BeebKeys.BBCKEY_ESCAPE);
         add("1", "!",  1f, BeebKeys.BBCKEY_1);
@@ -122,12 +138,27 @@ public class Keyboard extends TouchpadsView {
 				invalidate();
 			}
         };
-        add("CTRL", null,  1f, BeebKeys.BBCKEY_CTRL);
+        ctrlKey = add("CTRL", null,  1f, BeebKeys.BBCKEY_CTRL);
         add(" ", null, 4f, BeebKeys.BBCKEY_SPACE);
         add("DEL", null, 1f, BeebKeys.BBCKEY_DELETE);
         add("COPY", null, 1f, BeebKeys.BBCKEY_COPY);
         add("RETURN", null, 2f, BeebKeys.BBCKEY_ENTER);
 	}
+
+	/** Holding BREAK this long gives Ctrl+BREAK (useful with a mouse or one finger). */
+	private static final long LONG_PRESS_BREAK_MS = 600;
+	private Key breakKey, ctrlKey;
+	private boolean breakLongPressed;
+	private final Runnable longPressBreak = new Runnable() {
+		@Override
+		public void run() {
+			breakLongPressed = true;
+			performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+			if (beebdroid != null) {
+				beebdroid.pressBreak(true, false);
+			}
+		}
+	};
 
 	public Key add(String label, String labelTop, float weight, int scancode, int flags) {
 		KeyRow row = rows.get(rows.size()-1);

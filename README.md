@@ -72,6 +72,20 @@ arrive in several ways:
   `beebdroid://play?disc=https%3A%2F%2Fexample.org%2Fgames%2FElite.ssd`.
   The disk is downloaded (HTTPS only, up to 4 MB), installed and booted.
 
+## Keys
+
+| BBC key | On-screen keyboard | PC / Bluetooth keyboard |
+|---|---|---|
+| BREAK (soft reset, keeps memory) | Tap **BREAK** | Pause/Break |
+| CTRL+BREAK (hard reset) | **Hold BREAK** (0.6 s), or hold CTRL and tap BREAK | Ctrl+Pause/Break |
+| SHIFT+BREAK (boot the disk) | Tap SHIFT, then BREAK | Shift+Pause/Break |
+| ESCAPE, TAB, CTRL, CAPS LOCK | On screen | Esc, Tab, Ctrl, Caps Lock |
+| Cursor keys, COPY | On screen | Arrow keys, End |
+| f0–f9 | Red keys | F10 = f0, F1–F9 = f1–f9 |
+
+Android **Back** while a game is loaded also resets to BASIC; a second Back
+exits the app.
+
 ## Project layout
 
 - `app/src/main/java/com/littlefluffytoys/beebdroid/`: activities, on-screen

@@ -160,6 +160,32 @@ Tested on the Android 17 emulator:
 Not tested: a real share sheet from another app. adb can't attach the URI
 grant that the share sheet adds.
 
+### BREAK key and more PC keys
+
+- **The on-screen BREAK key did nothing.** It sent key-matrix position
+  0xAA, which the core never reads. On a real BBC, BREAK drives the 6502
+  reset line rather than the keyboard. A new native `bbcPressBreak(flags)`
+  fixes this:
+  - **BREAK** is a soft reset (memory is kept).
+  - **CTRL+BREAK** holds CTRL through the reset (hard reset).
+  - **SHIFT+BREAK** holds SHIFT through the reset (boots the disk).
+- **On-screen BREAK:**
+  - tap = BREAK
+  - long-press (600 ms) = CTRL+BREAK, which also works with a mouse
+  - on-screen CTRL held = CTRL+BREAK
+  - SHIFT latched = SHIFT+BREAK
+- **PC/Bluetooth keyboards:** Pause/Break (with Ctrl or Shift) now works.
+  Ctrl, Esc, Tab, Caps Lock, the arrow keys, End (COPY) and F1–F10 are
+  mapped too; none of these worked before, so Escape was unusable.
+
+Verified on the Android 17 emulator:
+- Soft BREAK prints "BBC Computer" and `OLD` recovers the program.
+- CTRL+BREAK prints "BBC Computer 32K". `OLD` still recovers the program,
+  which is correct: MOS 1.20 clears RAM only on power-on or after `*FX200`
+  (TobyLobster's MOS 1.20 disassembly, chapter 10).
+- SHIFT+BREAK reboots the loaded disk.
+- Ctrl+Pause/Break from the keyboard does a hard reset.
+
 ## Phase 4 verification (2026-12-07)
 
 **Device:** Android Emulator 37.3.10 on Windows (WHPX). Image

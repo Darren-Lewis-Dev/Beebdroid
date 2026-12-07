@@ -393,7 +393,9 @@ void checkkeys()
 	//	}
 	//}
     if (autoboot)
-       bbckey[0][0] = 1;
+       bbckey[0][0] = 1;     /* hold SHIFT: SHIFT+BREAK boots the disc */
+    if (ctrlboot)
+       bbckey[1][0] = 1;     /* hold CTRL: Ctrl+BREAK is a hard reset */
     updatekeyboard();
 }
 

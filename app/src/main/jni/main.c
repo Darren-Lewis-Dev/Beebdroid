@@ -17,6 +17,7 @@ unsigned short *current_palette16;
 
 int samples;
 int autoboot=0;
+int ctrlboot=0;   /* frames to hold CTRL after a reset (Ctrl+BREAK) */
 int joybutton[2];
 int ideenable=0;
 int resetting=0;
@@ -70,6 +71,23 @@ JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcBreak(JN
 
 }
 
+
+/*
+ * The BREAK key. On a real BBC Micro this is wired to the 6502 reset line,
+ * not the keyboard matrix. A plain BREAK is a soft reset (memory is kept);
+ * the OS does a hard reset if CTRL is held, and boots the disc if SHIFT is
+ * held. flags: 1 = CTRL, 2 = SHIFT.
+ */
+JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcPressBreak(JNIEnv * env, jobject  obj, jint flags) {
+	LOGI("bbcPressBreak %d", flags);
+	if (flags & 1) {
+		ctrlboot = 50;
+	}
+	if (flags & 2) {
+		autoboot = 150;
+	}
+	resetting = 1;
+}
 
 JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcLoadDisc(JNIEnv * env, jobject  obj, jobject directBuffer, jint do_autoboot, jint double_sided)
 {
@@ -155,6 +173,8 @@ JNIEXPORT jint JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcRun(JNIE
 
 	if (autoboot)
 		autoboot--;
+	if (ctrlboot)
+		ctrlboot--;
 
 	exec6502();
 
