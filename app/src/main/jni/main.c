@@ -5,6 +5,7 @@
 */
 
 #include "main.h"
+#include "mem.h"
 #include <GLES2/gl2.h>
 #include <GLES2/gl2ext.h>
 
@@ -52,6 +53,7 @@ jint JNI_OnLoad(JavaVM *jvm, void *reserved) {
 
 }
 void reset_all() {
+	mem_reset();
 	disc_reset();
 	ssd_reset();
 	reset6502();
@@ -74,6 +76,22 @@ JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcBreak(JN
 
 }
 
+
+/*
+ * Select the machine type (MODEL_B / MODEL_BPLUS / MODEL_MASTER, see mem.h)
+ * and which paged banks are sideways RAM, then power-on reset. The Java side
+ * has already loaded the right ROMs into the RAM/ROM buffers.
+ */
+JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcSetMachine(JNIEnv * env, jobject  obj, jint model, jint swramMask) {
+	LOGI("bbcSetMachine %d swram=%04X", model, swramMask);
+	for (int i = 0; i < 16; i++) {
+		swram[i] = (swramMask >> i) & 1;
+	}
+	mem_init(model);
+	autoboot = 0;
+	ctrlboot = 0;
+	reset_all();
+}
 
 /*
  * The BREAK key. On a real BBC Micro this is wired to the 6502 reset line,
@@ -171,6 +189,10 @@ JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcInit(JNI
 	// Get sound buffer details
 	numSndbufSamples = (*env)->GetDirectBufferCapacity(env, audiobuff);
 	sndbuf = (short*) (*env)->GetDirectBufferAddress(env, audiobuff);
+
+	if (firstTime) {
+		mem_init(MODEL_B);
+	}
 
 
 	// First-time init

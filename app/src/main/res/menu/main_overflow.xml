@@ -4,6 +4,7 @@
     <item android:id="@+id/menu_save_state" android:title="@string/menu_save_state" />
     <item android:id="@+id/menu_paste" android:title="@string/menu_paste" />
     <item android:id="@+id/menu_switch_input" android:title="@string/button_switch_keyboard" />
+    <item android:id="@+id/menu_machine" android:title="@string/menu_machine" />
     <item android:id="@+id/menu_ctrl_break" android:title="@string/menu_ctrl_break" />
     <item android:id="@+id/menu_about" android:title="@string/button_about" />
 </menu>

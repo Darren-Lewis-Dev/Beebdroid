@@ -11,6 +11,16 @@ import android.content.SharedPreferences;
 
 public class UserPrefs {
 
+	public static final String PREFKEY_MACHINE = "Machine";
+
+	public static int getMachine(Context context) {
+		return prefs(context).getInt(PREFKEY_MACHINE, 0);
+	}
+
+	public static void setMachine(Context context, int index) {
+		prefs(context).edit().putInt(PREFKEY_MACHINE, index).apply();
+	}
+
 	/** Same file the old default shared preferences used. */
 	public static SharedPreferences prefs(Context context) {
 		return context.getSharedPreferences(context.getPackageName() + "_preferences", Context.MODE_PRIVATE);

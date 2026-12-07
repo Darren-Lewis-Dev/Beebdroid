@@ -15,6 +15,7 @@ add_library(bbcmicro SHARED
     adc.c
     disc.c
     main.c
+    mem.c
     sound.c
     ssd.c
     sysvia.c

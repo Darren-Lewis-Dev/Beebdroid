@@ -8,6 +8,7 @@
  */
 
 #include "main.h"
+#include "mem.h"
 #include "bbctext.h"
 
 
@@ -531,12 +532,12 @@ void pollvideo(int clocks)
 			if (!((ma^(crtc[15]|(crtc[14]<<8)))&0x3FFF) && con)
 				cdraw=cdrawlook[crtc[8]>>6];
 			if (ma&0x2000)
-				dat = the_cpu->mem[0x7C00|(ma&0x3FF)];
+				dat = mem_video_read(0x7C00|(ma&0x3FF));
 			else {
 				if ((crtc[8]&3)==3) addr=(ma<<3)|((sc&3)<<1)|interlline;
 				else           addr=(ma<<3)|(sc&7);
 				if (addr&0x8000) addr-=screenlen[scrsize];
-				dat = the_cpu->mem[(addr&0x7FFF)];
+				dat = mem_video_read(addr&0x7FFF);
 			}
 
 			if (scrx<1024) {

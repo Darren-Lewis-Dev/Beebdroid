@@ -39,4 +39,5 @@
     <string name="delete_saved_state">Delete this saved state?</string>
     <string name="delete">Delete</string>
     <string name="cancel">Cancel</string>
+    <string name="menu_machine">Machine…</string>
 </resources>

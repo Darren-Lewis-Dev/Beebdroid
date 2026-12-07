@@ -6,8 +6,9 @@
  * behaviour follows those cores:
  *
  *  - exec6502() runs 40000 cycles (1/50th of a second at 2MHz) per call.
- *  - Reads from 0xFE00 upwards go through readmem_ex() (memory-mapped I/O);
- *    writes from 0x8000 upwards go through writemem_ex() (ROM / I/O).
+ *  - Memory goes through the page tables in mem.c (paged ROM/RAM, shadow
+ *    RAM); reads from 0xFE00 up and writes to ROM/I/O pages go through
+ *    readmem_ex()/writemem_ex().
  *  - Each opcode returns its cycle count. A negative count means the opcode
  *    has already dealt with the interrupt latch (CLI, SEI, PLP, BRK), so it
  *    is not recalculated afterwards.
@@ -26,6 +27,7 @@
  */
 
 #include "main.h"
+#include "mem.h"
 
 #define CYCLES_PER_CALL 40000
 
@@ -39,11 +41,12 @@ void do_poll(M6502* cpu, int c);
 /* ---- Memory access ---------------------------------------------------- */
 
 static inline uint8_t rd(M6502* c, uint16_t a) {
-	return (a < 0xFE00) ? c->mem[a] : readmem_ex(a);
+	return (a < 0xFE00) ? mem_rd[a >> 8][a & 0xFF] : readmem_ex(a);
 }
 
 static inline void wr(M6502* c, uint16_t a, uint8_t v) {
-	if (a < 0x8000) c->mem[a] = v; else writemem_ex(a, v);
+	uint8_t* p = mem_wr[a >> 8];
+	if (p) p[a & 0xFF] = v; else writemem_ex(a, v);
 }
 
 static inline uint8_t fetch8(M6502* c) {
@@ -247,6 +250,9 @@ void exec6502(void)
 		for (int i = 0; i < 4; i++) {
 			if (c->pc_triggers[i] == c->pc) c->pc_trigger_hit = (uint16_t)(i + 1);
 		}
+
+		/* B+/Master shadow RAM access depends on where the code is running */
+		if (mem_pc_dependent) mem_pc_changed(c->pc);
 
 		uint8_t op = fetch8(c);
 		uint16_t ea;

@@ -8,18 +8,17 @@
  */
 
 #include "main.h"
+#include "mem.h"
 
 
 M6502 acpu;
 M6502* the_cpu = &acpu;
 
-uint8_t ram_fe30,ram_fe34;
 uint8_t* roms;
 
 
 uint8_t acccon;
 int otherstuffcount=0;
-int romsel;
 int FEslowdown[8]={1,0,1,1,0,0,1,0};
 
 static int s_logflag = 0;
@@ -53,10 +52,12 @@ void log_undef_opcode(M6502* cpu) {
 }
 
 
-#define readmem(x)  (((x)<0xfe00) ? cpu->mem[(x)] : readmem_ex((x)))
-#define readword(x) (((x)<0xfe00) ? (*((uint16_t*)&(cpu->mem[(x)]))) : (readmem_ex((x)) | (readmem_ex((x)+1)<<8)))
+/* Memory access goes through the page tables in mem.c */
+#define readmem(x)  (((x)<0xfe00) ? mem_rd[((x)>>8)&0xff][(x)&0xff] : readmem_ex((x)))
+#define readword(x) (readmem((uint16_t)(x)) | (readmem((uint16_t)((x)+1))<<8))
 #define readwordpc() readword(cpu->pc); cpu->pc+=2
-#define writemem(x, val) if (((uint16_t)(x))<0x8000u) cpu->mem[(uint16_t)(x)]=(val); else writemem_ex((x), (val))
+#define writemem(x, val) do { uint16_t a_ = (uint16_t)(x); uint8_t* p_ = mem_wr[a_>>8]; \
+	if (p_) p_[a_&0xff]=(val); else writemem_ex(a_, (val)); } while (0)
 ///#define setzn(v) cpu->p_z=!(v); cpu->p_n=(v)&0x80
 #define SET_FLAG(flag,val) if (val) cpu->p |= flag; else cpu->p &= ~flag
 #define setzn(v) if(v) cpu->p &=~FLAG_Z; else cpu->p|=FLAG_Z;  if ((v)&0x80) cpu->p|=FLAG_N; else cpu->p&=~FLAG_N;
@@ -108,6 +109,7 @@ uint8_t readmem_ex_real(uint16_t addr) {
                 	break;
         }
         if (addr>=0xFC00 && addr<0xFE00) return 0xFF;
+        if (addr>=0xFE00 && addr<0xFF00 && mem_tst()) return the_cpu->mem[addr];
         //if (addr>=0xFe00 && addr<0xFf00) return addr>>8;
         //LOGI("reading from 0x%04X", addr);
         return the_cpu->mem[addr]; //
@@ -140,14 +142,14 @@ LOGF("writemem_ex! addr=%04X val=%02X", addr, val16);
 			//case 0xFE24: if (MASTER) write1770(addr,val); else writeula(addr,val); break;
 			//case 0xFE28: if (MASTER) write1770(addr,val); break;
 			case 0xFE30:
-				ram_fe30=val;
-				if (romsel != (val&15)) {
-					romsel = val&15;
-					memcpy(the_cpu->mem+0x8000, roms+(romsel*16384), 16384);
-				}
+				mem_write_romsel(val);
 				break;
 			case 0xFE34:
-				ram_fe34=val;
+				if (machine_model == MODEL_B) {
+					mem_write_romsel(val);     /* ROMSEL is mirrored on a Model B */
+				} else {
+					mem_write_acccon(val);
+				}
 				break;
 			case 0xFE40: case 0xFE44: case 0xFE48: case 0xFE4C:
 			case 0xFE50: case 0xFE54: case 0xFE58: case 0xFE5C:

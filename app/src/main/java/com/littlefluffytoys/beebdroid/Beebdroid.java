@@ -123,6 +123,7 @@ public class Beebdroid extends AppCompatActivity
     public native void bbcDeserialize(byte[] buffer);
     public native int bbcGetThumbnail(Bitmap bmp);
     public native void bbcSetJoystick(int stick, int x, int y, int fire);
+    public native void bbcSetMachine(int machine, int swramMask);
 
     long time_fps;
 
@@ -452,8 +453,10 @@ public class Beebdroid extends AppCompatActivity
         	audiobuff = ByteBuffer.allocateDirect(2000*2);
 	        audio = createAudioTrack();
 	        model = new Model();
-	        model.loadRoms(this, Model.SupportedModels[1]);
+	        Model.ModelInfo machine = Model.forIndex(UserPrefs.getMachine(this));
+	        model.loadRoms(this, machine);
 	        bbcInit(model.mem, model.roms, audiobuff, 1);
+	        bbcSetMachine(machine.machine, machine.swramMask);
 	        currentController = Controllers.DEFAULT_CONTROLLER;
 			//if (UserPrefs.shouldShowSplashScreen(this)) {
 			//	startActivity(new Intent(Beebdroid.this, AboutActivity.class));
@@ -1165,6 +1168,8 @@ public class Beebdroid extends AppCompatActivity
 				toggleKeyboard();
 			} else if (id == R.id.menu_ctrl_break) {
 				pressBreak(true, false);
+			} else if (id == R.id.menu_machine) {
+				chooseMachine();
 			} else if (id == R.id.menu_about) {
 				startActivity(new Intent(this, AboutActivity.class));
 			} else {
@@ -1173,6 +1178,34 @@ public class Beebdroid extends AppCompatActivity
 			return true;
 		});
 		popup.show();
+	}
+
+	/** "Machine" menu item: choose the emulated BBC model. */
+	private void chooseMachine() {
+		String[] names = new String[Model.SupportedModels.length];
+		for (int i = 0; i < names.length; i++) {
+			names[i] = Model.SupportedModels[i].getName();
+		}
+		int current = Math.min(UserPrefs.getMachine(this), names.length - 1);
+		new androidx.appcompat.app.AlertDialog.Builder(this)
+				.setTitle(R.string.menu_machine)
+				.setSingleChoiceItems(names, current, (dialog, which) -> {
+					dialog.dismiss();
+					if (which != current) {
+						selectMachine(which);
+					}
+				})
+				.show();
+	}
+
+	private void selectMachine(int index) {
+		final Model.ModelInfo machine = Model.forIndex(index);
+		UserPrefs.setMachine(this, index);
+		onEmu(() -> {
+			model.loadRoms(getApplicationContext(), machine);
+			bbcSetMachine(machine.machine, machine.swramMask);
+		});
+		Toast.makeText(this, machine.getName(), Toast.LENGTH_SHORT).show();
 	}
 
 	private void openLoadDisk(String tab) {
