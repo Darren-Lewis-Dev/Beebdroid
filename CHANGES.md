@@ -1,0 +1,132 @@
+# Modernisation changes
+
+The `modernise-android` branch, starting from `1145109` on
+`littlefluffytoys/Beebdroid` `master` (2015-09-12).
+
+## Versions
+
+| | Before | After |
+|---|---|---|
+| Gradle | 2.2.1 | 9.9.3 |
+| Android Gradle Plugin | 1.3.0 | 9.5.3 |
+| compileSdk / targetSdk | 23 / 23 | 37 / 37 (Android 17) |
+| minSdk | 13 | 24 |
+| Native build | ndk-build, `android-8` | CMake 4.1.2, NDK r30 (`30.0.16248370`) |
+| ABIs | armeabi, armeabi-v7a, x86 (all 32-bit) | arm64-v8a, x86_64, armeabi-v7a |
+| Libraries | Support Library 23.0.1, Apache HTTP, OUYA SDK | AndroidX (appcompat 1.8.0, recyclerview 1.4.0, fragment 1.9.1, core 1.19.1, annotation 1.11.0) |
+| JDK | (Java 7 era) | 21, Java 17 source level |
+
+## What changed and why
+
+### Build (`824e8b9`)
+
+- New Gradle wrapper with a distribution checksum. The build uses the plugins
+  DSL and `google()`/`mavenCentral()`, because jcenter and the OUYA repository
+  are gone.
+- `namespace`, `versionCode` and `versionName` moved from the manifest into
+  Gradle, as AGP 8+ requires.
+- Support Library imports and layout class names migrated to AndroidX.
+- Removed:
+  - the OUYA flavour
+  - the unused billing and location permissions, plus the *required*
+    location feature, which hid the app from devices without it
+  - `WRITE_EXTERNAL_STORAGE`
+  - the committed 32-bit `.so` files
+- `android:exported` added to every activity.
+
+### Native code (`e5c4d2c`, `b6678ae`)
+
+- **New portable C CPU core (`jni/6502exec.c`).** The 6502 main loop existed
+  only as 32-bit ARM and x86 assembly, so no 64-bit library could be built.
+  - The C version follows the assembly's behaviour: 40,000 cycles per frame,
+    the same memory map and I/O hooks, the interrupt latch, PC triggers and
+    `do_poll()` timing.
+  - It still calls the C handlers in `6502.c` for BRK and the remaining
+    undocumented opcodes.
+  - Deliberate differences from the assembly:
+    - NMOS page-crossing penalties
+    - correct 16-bit and zero-page address wrapping
+    - documented NMOS decimal-mode behaviour
+    - a KIL/JAM opcode halts the CPU (until BREAK) instead of calling
+      `exit()`
+  - **Verification:**
+    - Passes Klaus Dormann's 6502 functional test (all documented opcodes,
+      decimal mode, BRK).
+    - A host build of the whole emulator with the bundled ROMs boots to
+      `BBC Computer 32K / Acorn DFS / BASIC / >`.
+- **Fixes for modern clang:**
+  - The header defined globals, which broke linking under `-fno-common`.
+  - Implicit function declarations.
+  - Missing return values.
+  - A C99 `inline` linkage problem.
+  - Calls to an undefined `dumpregs()`.
+- **Real bug fixed:** the `readmem`/`writemem` macros in `6502.c` did not
+  parenthesise their argument, so several undocumented opcodes computed the
+  wrong address.
+- **CMake replaces ndk-build.**
+  - Links with `-z max-page-size=16384`.
+  - All three `.so` files are verified 16 KB aligned (`zipalign -c -P 16`
+    passes).
+  - The assembly files stay in the tree for reference but are not built.
+
+### Java (`40360ea`)
+
+- Apache `HttpClient` / `AndroidHttpClient` → `HttpURLConnection`.
+  `http://` URLs are upgraded to `https://`, since cleartext traffic is
+  blocked by default. The online catalogue, covers and disk images all work
+  over HTTPS.
+- `AsyncTask` → a shared executor plus a main-thread `Handler`.
+- Main activity (`Beebdroid`):
+  - Now extends `AppCompatActivity`.
+  - Emulator state lives in a `ViewModel` (`EmulatorState`) instead of
+    retaining the whole Activity.
+  - Activity Result API instead of `startActivityForResult`.
+  - Back-to-reset uses `OnBackPressedCallback`, with predictive back enabled.
+  - `AudioTrack.Builder` with game audio attributes.
+  - `Handler(Looper.getMainLooper())`.
+  - `content://` disk intents supported.
+  - Edge-to-edge insets applied to the root layout.
+- EGL config selection uses `eglChooseConfig` (GLES2-renderable window
+  surface), preferring RGB565 and falling back to RGB888. The old loop could
+  return `null` on devices without a 565 config.
+- `UserPrefs` is no longer a `PreferenceActivity`. It reads the same
+  preferences file without `android.preference`.
+
+### Storage (`851cb45`)
+
+- The vendored NoNonsense-FilePicker browsed the raw filesystem, which scoped
+  storage breaks. It is replaced by a "Local" tab that uses the system
+  document picker (`ACTION_OPEN_DOCUMENT`). The chosen `.ssd`, `.dsd` or
+  `.zip` is copied into app-private storage and added to the installed disks
+  list.
+- No storage permissions are needed.
+
+### Lint (`677336a`)
+
+- Fixed all 6 lint errors, including two real bugs:
+  - The landscape layout's Save button called a method that doesn't exist
+    (crash on tap).
+  - Save-state PNG compression and file writing ran on the UI thread.
+- `./gradlew assembleDebug lintDebug` passes. A minimal GitHub Actions
+  workflow runs both.
+
+## Known issues and unfinished work
+
+- **Not yet run on a device or emulator.** That is Phase 4. Everything above
+  is verified by building, by lint, and by host tests of the C core.
+- The emulation loop still runs on the UI thread, driven by a 20 ms `Handler`
+  tick. Moving it to a dedicated thread would reduce jank on slow devices.
+- Rendering still uses the legacy `javax.microedition.khronos.egl.EGL10` API
+  on a `SurfaceView`. It works on current Android, but `EGL14` or a
+  `GLSurfaceView` would be the modern choice.
+- `FragmentTabHost` (deprecated) is still used for the Load Disk tabs.
+  `AboutActivity` uses the platform `Theme.Dialog`.
+- The app doesn't request audio focus. Gamepad analogue sticks are not
+  handled; D-pad and button keycodes are.
+- `InstalledDisks` keeps its index in the cache directory. If the system
+  clears the cache, the list is lost, although the disk files remain.
+- 125 lint warnings remain: unused resources, indentation, RTL, hard-coded
+  text and similar.
+- The repo mixes CRLF and LF line endings. Edited files keep their original
+  style.
+- The bundled ROMs are Acorn copyright; see the README.

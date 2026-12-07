@@ -115,7 +115,7 @@ Everything else is routine modernisation: Support Library to AndroidX, the remov
 - **Networking:**
   - Online catalogue: `http://www.stairwaytohell.com/beebdroid.json`. It is plain HTTP, which is blocked by default at target 28+, so switch to HTTPS.
   - The catalogue still responds over both HTTP and HTTPS. Its JSON is not strictly valid (unquoted `disk` key), but `org.json` is lenient enough to parse it.
-  - The app builds cover and disk URLs as `SERVER_ROOT + key + ".jpg/.zip"`. One sample (`acid_drops.zip`) returned **404**, so it should use the `cover`/`disk` URLs inside the JSON instead.
+  - ~~The app builds cover and disk URLs as `SERVER_ROOT + key + ".jpg/.zip"`, and one sample returned 404.~~ **Correction (Phase 3):** the app already uses the `cover`/`disk` URLs from the JSON. The `SERVER_ROOT + key` form is only a fallback for entries without them, and none of the 51 entries needs it. The JSON's own URLs work over HTTPS.
   - `server/beebdroid.json` in the repo is a copy of the catalogue.
 
 ## 7. Audio, graphics, input and lifecycle
