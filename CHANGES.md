@@ -268,6 +268,83 @@ Commits `e59fede`, `9299e26`, `8ea03c5`, `8253735`, `4f3d860` and
 - Pressing a bare SHIFT in pasted text is not possible; text types
   characters.
 
+### Platform integrations batch
+
+Commits `353e3de` to `a68273d`.
+
+**Data safety**
+- The installed-disk index moved from the cache directory to app files
+  (migrated automatically), so clearing the cache no longer loses it.
+- Auto Backup and device-to-device transfer rules include save states, the
+  disk index, installed disks and the Master CMOS.
+- Restoring a save state switches to the machine it was saved on.
+
+**Sharing and shortcuts**
+- **Share → Share screenshot** shares the BBC screen as a PNG
+  (`FileProvider`).
+- **Share → Share disk** sends the loaded disk image to another app.
+- **Share → Add game to home screen** pins a launcher shortcut, using the
+  current screen as its icon.
+- The last four games played appear as long-press shortcuts on the app
+  icon.
+
+**Input**
+- **Mouse as joystick:** the pointer's position over the BBC screen is
+  joystick 1 (`ADVAL 1`/`2`), and the left button is fire.
+- **PC-style letters:** letters type what is printed on the key, whatever
+  the BBC's CAPS LOCK state. Off by default, so SHIFT+letter stays
+  authentic.
+- Both are under **Keyboard and mouse…** and are remembered.
+
+**Audio and performance**
+- The audio buffer is about 80 ms (it was 16 KB, about 260 ms). The track
+  uses low-latency mode and non-blocking writes, so latency can't build
+  up. Measured latency fell from 190–300 ms to 110–155 ms.
+- Emulation pauses with a **Resume** dialog when headphones are unplugged.
+  The same dialog is available from **Pause**.
+- `appCategory="game"` and a Game Mode config: Performance and Battery
+  modes are offered, but FPS override and downscaling are not, because the
+  BBC runs at a fixed 50 Hz.
+- A Performance Hint session (API 31+) reports each 20 ms frame's work, so
+  the CPU governor can pick a suitable speed.
+
+**Picture-in-picture, split screen, external displays and TV**
+- **Picture-in-picture** shows only the BBC screen at 4:3, and the game
+  keeps running.
+- Emulation now pauses in `onStop` instead of `onPause`, so it keeps
+  running while visible: in split screen, in PiP, or behind a dialog.
+- **External displays:** when a presentation display is connected (HDMI,
+  USB-C, Miracast, or a cast display the system exposes as one), the BBC
+  screen moves to it at 4:3. The device keeps the keyboard and controls.
+- **Android TV:** leanback launcher entry and banner. Touchscreen and
+  gamepad are declared optional. On TV, BACK opens the menu (the D-pad is
+  the BBC's cursor keys), and MENU opens it everywhere.
+
+**UI and code quality**
+- Material 3 theme in BBC red and Teletext yellow, with Material dialogs
+  and menus. Load Disk and About use a light Material 3 dialog theme.
+- The menu is grouped: **Share…** and **Keyboard and mouse…** submenus.
+- Lint: 123 issues (6 errors) down to 47 warnings and no errors. Unused
+  resources were removed. Indentation was normalised in a separate,
+  whitespace-only commit.
+
+**Tested on the Android 17 emulator**
+- Share sheet and pin-shortcut dialog appear, and the recent-game shortcut
+  boots its game.
+- `ADVAL` follows the mouse, and fire tracks the button.
+- PC-style letters type capitals with CAPS LOCK off.
+- AudioTrack: no underruns after start-up.
+- Performance hint session registered with a 20 ms target. Game Mode lists
+  the standard, performance, battery and custom modes.
+- Pause, Resume, PiP in and out, a simulated 1280×720 second display
+  added and removed, and the Material 3 dialogs.
+
+**Not tested**
+- A real headphone unplug. The system won't let the shell send that
+  broadcast; the Pause dialog it uses was tested.
+- A real TV or a real HDMI or cast display.
+- A physical phone or tablet.
+
 ## Phase 4 verification (2026-12-07)
 
 **Device:** Android Emulator 37.3.10 on Windows (WHPX). Image
@@ -298,24 +375,22 @@ another app.
 
 ## Known issues and unfinished work
 
-- **Pasting or bulk text input:** keys that arrive in the same millisecond
-  overlap, so only some register. Normal typing is fine. A queued "type this
-  text" feature would fix it; the old `doFakeKeys` queue is a starting point.
-- The emulator still logs each disk sector read (`ssd_readsector`) at INFO
-  level.
-- The emulation loop still runs on the UI thread, driven by a 20 ms `Handler`
-  tick. Moving it to a dedicated thread would reduce jank on slow devices.
-- Rendering still uses the legacy `javax.microedition.khronos.egl.EGL10` API
-  on a `SurfaceView`. It works on current Android, but `EGL14` or a
-  `GLSurfaceView` would be the modern choice.
-- `FragmentTabHost` (deprecated) is still used for the Load Disk tabs.
-  `AboutActivity` uses the platform `Theme.Dialog`.
-- The app doesn't request audio focus. Gamepad analogue sticks are not
-  handled; D-pad and button keycodes are.
-- `InstalledDisks` keeps its index in the cache directory. If the system
-  clears the cache, the list is lost, although the disk files remain.
-- 125 lint warnings remain: unused resources, indentation, RTL, hard-coded
-  text and similar.
+- **Not yet tried on physical hardware**, including a real TV, HDMI or
+  cast display, and Bluetooth gamepad or keyboard. Everything above was
+  tested on the Android 17 emulator.
+- Restoring a save state switches machine, but a game that needs a machine
+  other than the selected one still has to be chosen by hand when you
+  first load it. The bbcmicro.co.uk compatibility data could do this
+  automatically.
+- No picture-in-picture auto-enter. PiP is a menu choice, so pressing Home
+  pauses as before. Lint suggests `setAutoEnterEnabled`.
+- Load Disk is still the original layout under a Material 3 theme. It is
+  not a full Material redesign, and it is not navigable with a TV remote's
+  D-pad.
+- Master ADFS hard discs, the Tube/second processors and Econet are not
+  emulated.
+- 47 lint warnings remain, mostly RTL (`Left`/`Right` in layouts), icon
+  densities and accessibility hints on the custom keyboard views.
 - The repo mixes CRLF and LF line endings. Edited files keep their original
   style.
 - The bundled ROMs are Acorn copyright; see the README.

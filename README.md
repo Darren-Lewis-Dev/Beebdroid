@@ -73,6 +73,39 @@ Bluetooth and USB gamepads work without setup:
 - **START:** SPACE.
 - **SELECT:** ESCAPE.
 
+## Keyboard and mouse
+
+Under **⋮ → Keyboard and mouse…**:
+
+- **PC-style letters:** letters type what's printed on your keyboard
+  (`a` is lower case, `A` is upper case), whatever the BBC's CAPS LOCK is
+  set to. When this is off, letters behave as on a real BBC: SHIFT+letter
+  gives lower case while CAPS LOCK is on.
+- **Mouse as joystick:** the mouse pointer's position over the BBC screen
+  is joystick 1 (`ADVAL 1`, `ADVAL 2`) and the left button is fire. The
+  toolbar and keyboard still work with the mouse.
+- **Paste text** types the clipboard into the BBC.
+
+## Sharing, shortcuts and backup
+
+- **⋮ → Share…** shares a screenshot or the loaded disk image, or adds the
+  game to your home screen.
+- Long-press the Beebdroid icon to jump straight to one of your last four
+  games.
+- Installed disks, save states and Master CMOS settings are included in
+  Android backup and device transfer.
+
+## Big screens and TV
+
+- **Picture-in-picture** (⋮ menu): the BBC keeps running in a small
+  window. It also keeps running in split screen.
+- **External display:** connect an HDMI or USB-C display, or Miracast, and
+  the BBC screen moves to it automatically while your device shows the
+  keyboard or controls. Plain screen mirroring also works.
+- **Android TV:** Beebdroid appears in the TV launcher. Use a gamepad; on
+  the remote, BACK opens the menu.
+- Unplugging headphones pauses the game. **⋮ → Pause** does the same.
+
 ## Opening disk images
 
 Beebdroid accepts `.ssd` (single-sided) and `.dsd` (double-sided) DFS disk

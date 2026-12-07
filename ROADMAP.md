@@ -69,7 +69,7 @@ code into a GPLv2-only app.
    - Filter by machine compatibility.
    - Load per-game key mappings as on-screen joypad presets.
    - Report downloads through the site's `count.php`.
-5. **Input** (done, except mouse via ADVAL):
+5. ~~**Input**~~ (done, including mouse via ADVAL and PC-style letters):
    - Physical gamepads, including analogue sticks mapped to the BBC's
      analogue joystick (ADVAL).
    - An ASCII keyboard mode (type what's printed on your keys) alongside the
@@ -87,16 +87,16 @@ Ordered roughly by value against effort.
 
 | Feature | What it gives users | Notes |
 |---|---|---|
-| **Bluetooth and USB gamepads** | Play games with a controller | `InputDevice.SOURCE_GAMEPAD`/`JOYSTICK` and `onGenericMotionEvent` for the sticks. Map the D-pad and buttons to per-game keys, and analogue sticks to BBC joystick channels (`adc.c`). Hot-plug via `InputManager.InputDeviceListener` |
+| ~~**Bluetooth and USB gamepads**~~ (done) | Play games with a controller | `InputDevice.SOURCE_GAMEPAD`/`JOYSTICK` and `onGenericMotionEvent` for the sticks. Map the D-pad and buttons to per-game keys, and analogue sticks to BBC joystick channels (`adc.c`). Hot-plug via `InputManager.InputDeviceListener` |
 | **Bluetooth and USB keyboards** | A full BBC keyboard | Already works positionally. Add an ASCII mode, a full BBC key map (f-keys, COPY, BREAK, £, CAPS LOCK), and a `onProvideKeyboardShortcuts` list for the system keyboard-shortcut helper |
-| **TV out / external displays** | BBC on the big screen, phone as keyboard or controller | Use the `Presentation` API on a secondary display (HDMI, USB-C, or Android's connected-display/desktop mode) to render the BBC screen full-size, while the phone shows the keyboard or controller. Plain Chromecast screen mirroring already works. A real **Google Cast** experience would need a Cast receiver app streaming video, which is heavy and high-latency for a live emulator, so prefer Presentation plus system casting |
-| **Android TV / Google TV** | Couch play with a gamepad | Leanback launcher category, TV banner, a D-pad-navigable disk browser, and controller-only operation |
+| ~~**TV out / external displays**~~ (done: Presentation) | BBC on the big screen, phone as keyboard or controller | Use the `Presentation` API on a secondary display (HDMI, USB-C, or Android's connected-display/desktop mode) to render the BBC screen full-size, while the phone shows the keyboard or controller. Plain Chromecast screen mirroring already works. A real **Google Cast** experience would need a Cast receiver app streaming video, which is heavy and high-latency for a live emulator, so prefer Presentation plus system casting |
+| **Android TV / Google TV** (launcher entry, banner and BACK-for-menu done; D-pad-navigable disk browser still to do) | Couch play with a gamepad | Leanback launcher category, TV banner, a D-pad-navigable disk browser, and controller-only operation |
 | **Large screens, foldables, ChromeOS and desktop windowing** | Side-by-side BBC screen and keyboard | Freeform and resize already work. Add a two-pane layout for wide windows, mouse and hover support, and hide the on-screen keyboard when a physical one is attached |
-| **Home-screen game shortcuts** | One tap to a favourite game | `ShortcutManagerCompat` pinned and dynamic shortcuts, with the cover art as the icon |
-| **Sharing** | Swap disks and show off | Share a screenshot (`FileProvider` + `ACTION_SEND`), share or export disk images and save states, and receive `.ssd` files via `ACTION_SEND` |
-| **Backup and sync** | Keep saves across devices | Auto Backup rules for save states and the installed-disk index (move it out of the cache dir first). Optional export to Drive or another location via SAF |
-| **Audio** | Lower latency, plays nicely with other apps | AAudio/Oboe output, audio focus handling, and pause on headphone unplug (`ACTION_AUDIO_BECOMING_NOISY`) |
-| **Game Mode and performance** | Smoother on throttled phones | Declare `appCategory="game"` and the Game Mode config; use the Performance Hint API (ADPF) on the emulation thread |
-| **Picture-in-picture** | Keep a demo or game visible while multitasking | `enterPictureInPictureMode` with a play/pause action |
+| ~~**Home-screen game shortcuts**~~ (done) | One tap to a favourite game | `ShortcutManagerCompat` pinned and dynamic shortcuts, with the cover art as the icon |
+| ~~**Sharing**~~ (done; save-state export not yet) | Swap disks and show off | Share a screenshot (`FileProvider` + `ACTION_SEND`), share or export disk images and save states, and receive `.ssd` files via `ACTION_SEND` |
+| ~~**Backup and sync**~~ (done: Auto Backup; SAF export not yet) | Keep saves across devices | Auto Backup rules for save states and the installed-disk index (move it out of the cache dir first). Optional export to Drive or another location via SAF |
+| ~~**Audio**~~ (done: focus, noisy pause, low-latency AudioTrack rather than Oboe) | Lower latency, plays nicely with other apps | AAudio/Oboe output, audio focus handling, and pause on headphone unplug (`ACTION_AUDIO_BECOMING_NOISY`) |
+| ~~**Game Mode and performance**~~ (done) | Smoother on throttled phones | Declare `appCategory="game"` and the Game Mode config; use the Performance Hint API (ADPF) on the emulation thread |
+| ~~**Picture-in-picture**~~ (done; no auto-enter or play/pause action yet) | Keep a demo or game visible while multitasking | `enterPictureInPictureMode` with a play/pause action |
 | **Haptics** | Better-feeling on-screen keys | `performHapticFeedback` on key presses, with a setting to turn it off |
-| **Material 3 / Compose UI** | A modern, accessible UI | Rebuild the disk browser, settings and dialogs, replacing FragmentTabHost and the platform dialog theme. Keep the custom keyboard views. TalkBack labels for all controls |
+| **Material 3 / Compose UI** (Material 3 theme, dialogs and menus done; Compose rebuild of Load Disk not done) | A modern, accessible UI | Rebuild the disk browser, settings and dialogs, replacing FragmentTabHost and the platform dialog theme. Keep the custom keyboard views. TalkBack labels for all controls |
