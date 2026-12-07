@@ -10,6 +10,7 @@
 #include "main.h"
 #include "mem.h"
 #include "tape.h"
+#include "wd1770.h"
 
 
 M6502 acpu;
@@ -86,7 +87,18 @@ uint8_t readmem_ex_real(uint16_t addr) {
                 case 0xFE00: case 0xFE04: return readcrtc(addr);
                 case 0xFE08: case 0xFE0C: return acia_read(addr);
                 case 0xFE10: case 0xFE14: return serial_read(addr);
-                //case 0xFE18: if (MASTER) return readadc(addr); break;
+                case 0xFE18: case 0xFE1C:
+                	if (machine_model == MODEL_MASTER) return readadc(addr);
+                	break;
+                case 0xFE24: case 0xFE28:
+                	if (machine_model == MODEL_MASTER) return wd1770_read(addr);
+                	break;
+                case 0xFE30:
+                	if (machine_model == MODEL_MASTER) return ram_fe30;
+                	break;
+                case 0xFE34:
+                	if (machine_model == MODEL_MASTER) return ram_fe34;
+                	break;
                 case 0xFE40: case 0xFE44: case 0xFE48: case 0xFE4C:
                 case 0xFE50: case 0xFE54: case 0xFE58: case 0xFE5C:
 					temp=readsysvia(addr);
@@ -97,14 +109,12 @@ uint8_t readmem_ex_real(uint16_t addr) {
                 	return temp;
                 case 0xFE80: case 0xFE84: case 0xFE88: case 0xFE8C:
                 case 0xFE90: case 0xFE94: case 0xFE98: case 0xFE9C:
-                	//if (!MASTER) {
-                        //if (WD1770) return read1770(addr);
-                        return read8271(addr);
-                	//}
+                	if (machine_model == MODEL_B) return read8271(addr);
+                	if (machine_model == MODEL_BPLUS) return wd1770_read(addr);
                 	break;
                 case 0xFEC0: case 0xFEC4: case 0xFEC8: case 0xFECC:
                 case 0xFED0: case 0xFED4: case 0xFED8: case 0xFEDC:
-                	/*if (!MASTER)*/ return readadc(addr);
+                	if (machine_model != MODEL_MASTER) return readadc(addr);
                 	break;
                 case 0xFEE0: case 0xFEE4: case 0xFEE8: case 0xFEEC:
                 case 0xFEF0: case 0xFEF4: case 0xFEF8: case 0xFEFC:
@@ -139,10 +149,17 @@ LOGF("writemem_ex! addr=%04X val=%02X", addr, val16);
 			case 0xFE00: case 0xFE04: writecrtc(addr,val); break;
 			case 0xFE08: case 0xFE0C: acia_write(addr,val); break;
 			case 0xFE10: case 0xFE14: serial_write(addr,val); break;
-			//case 0xFE18: if (MASTER) writeadc(addr,val); break;
+			case 0xFE18: case 0xFE1C:
+				if (machine_model == MODEL_MASTER) writeadc(addr,val);
+				break;
 			case 0xFE20: writeula(addr,val); break;
-			//case 0xFE24: if (MASTER) write1770(addr,val); else writeula(addr,val); break;
-			//case 0xFE28: if (MASTER) write1770(addr,val); break;
+			case 0xFE24:
+				if (machine_model == MODEL_MASTER) wd1770_write(addr,val);
+				else writeula(addr,val);
+				break;
+			case 0xFE28:
+				if (machine_model == MODEL_MASTER) wd1770_write(addr,val);
+				break;
 			case 0xFE30:
 				mem_write_romsel(val);
 				break;
@@ -163,16 +180,12 @@ LOGF("writemem_ex! addr=%04X val=%02X", addr, val16);
 				break;
 			case 0xFE80: case 0xFE84: case 0xFE88: case 0xFE8C:
 			case 0xFE90: case 0xFE94: case 0xFE98: case 0xFE9C:
-//                        break;
-//			if (!MASTER)
-			{
-					/*if (WD1770) write1770(addr,val);
-					else*/        write8271(addr,val);
-			}
-			break;
+				if (machine_model == MODEL_B) write8271(addr,val);
+				else if (machine_model == MODEL_BPLUS) wd1770_write(addr,val);
+				break;
 			case 0xFEC0: case 0xFEC4: case 0xFEC8: case 0xFECC:
 			case 0xFED0: case 0xFED4: case 0xFED8: case 0xFEDC:
-				/*if (!MASTER)*/ writeadc(addr,val);
+				if (machine_model != MODEL_MASTER) writeadc(addr,val);
 				break;
 			case 0xFEE0: case 0xFEE4: case 0xFEE8: case 0xFEEC:
 			case 0xFEF0: case 0xFEF4: case 0xFEF8: case 0xFEFC:

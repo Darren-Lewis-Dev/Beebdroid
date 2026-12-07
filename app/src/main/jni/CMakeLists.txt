@@ -22,6 +22,7 @@ add_library(bbcmicro SHARED
     tape.c
     uservia.c
     video.c
+    wd1770.c
 )
 
 target_compile_definitions(bbcmicro PRIVATE ANDROID_NDK DISABLE_IMPORTGL)

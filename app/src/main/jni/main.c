@@ -7,6 +7,7 @@
 #include "main.h"
 #include "mem.h"
 #include "tape.h"
+#include "wd1770.h"
 #include <GLES2/gl2.h>
 #include <GLES2/gl2ext.h>
 
@@ -53,6 +54,15 @@ jint JNI_OnLoad(JavaVM *jvm, void *reserved) {
 	return JNI_VERSION_1_4;
 
 }
+/* Reset the disc controller for the current machine (8271 or 1770). */
+static void reset_fdc() {
+	if (machine_model == MODEL_B) {
+		reset8271();
+	} else {
+		wd1770_reset();
+	}
+}
+
 void reset_all() {
 	mem_reset();
 	tape_reset();
@@ -61,7 +71,7 @@ void reset_all() {
 	reset6502();
 	resetsysvia();
 	resetuservia();
-	reset8271();
+	reset_fdc();
 }
 
 JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcBreak(JNIEnv * env, jobject  obj, jint flags) {
@@ -243,7 +253,7 @@ JNIEXPORT jint JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcRun(JNIE
 	if (resetting) {
 		LOGI("resetting... ");
 		reset6502();
-		reset8271();
+		reset_fdc();
 		resetting = 0;
 	}
 

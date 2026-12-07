@@ -46,6 +46,11 @@ public class Model {
 				new String[] {"15:b/DFS-0.9.rom", "14:b/BASIC.ROM"}, 0),
 		new ModelInfo("BBC Model B + 64K sideways RAM", MACHINE_B, "os",
 				new String[] {"15:b/DFS-0.9.rom", "14:b/BASIC.ROM"}, 0x00F0),
+		new ModelInfo("BBC B+ 64K", MACHINE_BPLUS, "bplus/bpos.rom",
+				new String[] {"15:b/BASIC.ROM", "13:bplus/dfs226.rom"}, 0),
+		new ModelInfo("BBC B+ 128K", MACHINE_BPLUS, "bplus/bpos.rom",
+				new String[] {"15:b/BASIC.ROM", "11:bplus/dfs226.rom"},
+				(1 << 0) | (1 << 1) | (1 << 12) | (1 << 13)),
 	};
 
 	public static ModelInfo forIndex(int index) {
