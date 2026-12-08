@@ -178,6 +178,12 @@ void disc_seek(int drive, int track)
 
 void disc_readsector(int drive, int sector, int track, int side, int density)
 {
+        /* SHIFT+BREAK auto-boot: the DFS checked SHIFT at reset, before
+         * this first read, so let go of it now. Holding it for the full
+         * 3 seconds made fast loaders see SHIFT pressed (e.g. Starquake's
+         * key definition took SHIFT as "Left"). */
+        if (autoboot > 1)
+           autoboot = 1;
         if (drives[drive].readsector)
            drives[drive].readsector(drive,sector,track,side,density);
         else
