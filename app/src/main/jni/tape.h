@@ -18,6 +18,11 @@ int tape_motor_on(void);
 void tape_tick(void);              /* every 128 CPU cycles */
 void tape_reset(void);
 
+/* RS423 serial link (see SerialLink.java); emulator thread only. */
+void rs423_connect(int connected);
+int rs423_take(uint8_t *dst, int max);         /* bytes the BBC sent */
+int rs423_give(const uint8_t *src, int len);   /* returns how many fitted */
+
 extern int tape_fast;
 
 #endif

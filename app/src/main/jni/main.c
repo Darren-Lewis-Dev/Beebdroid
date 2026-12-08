@@ -99,6 +99,28 @@ JNIEXPORT jint JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcTakeDisc
 	return changed;
 }
 
+/* RS423 serial link: connect/disconnect, and move bytes each frame. */
+JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcSerialConnect(JNIEnv * env, jobject  obj, jint connected) {
+	rs423_connect(connected);
+}
+
+JNIEXPORT jint JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcSerialTake(JNIEnv * env, jobject  obj, jbyteArray out) {
+	uint8_t buf[4096];
+	int max = (*env)->GetArrayLength(env, out);
+	int n = rs423_take(buf, max < (int) sizeof buf ? max : (int) sizeof buf);
+	if (n > 0)
+		(*env)->SetByteArrayRegion(env, out, 0, n, (const jbyte*) buf);
+	return n;
+}
+
+JNIEXPORT jint JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcSerialGive(JNIEnv * env, jobject  obj, jbyteArray in, jint len) {
+	uint8_t buf[4096];
+	if (len > (int) sizeof buf)
+		len = sizeof buf;
+	(*env)->GetByteArrayRegion(env, in, 0, len, (jbyte*) buf);
+	return rs423_give(buf, len);
+}
+
 /* Insert a UEF tape image (path to a file in app storage). */
 JNIEXPORT jboolean JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcLoadTape(JNIEnv * env, jobject  obj, jstring jpath) {
 	const char* path = (*env)->GetStringUTFChars(env, jpath, 0);

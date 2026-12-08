@@ -4,7 +4,8 @@
  *
  * Ported from B-em v2.2 (Tom Walker and contributors, GPL v2):
  * acia.c, serial.c, tape.c and uef.c, simplified to the system ACIA and
- * UEF only (no CSW, no RS423 output, no tape noise).
+ * UEF only (no CSW, no tape noise). RS423 is connected to Beebdroid's
+ * serial link (SerialLink.java) instead of a real port.
  */
 
 #include <zlib.h>
@@ -22,6 +23,7 @@
 #define ACIA_IRQ    0x04      /* bit in the_cpu->interrupt */
 
 static uint8_t acia_control, acia_status = TXD_REG_EMP, acia_rx, acia_tx;
+static uint8_t serial_reg;     /* serial ULA: bit 6 = RS423, bits 0-5 = baud rates */
 
 static int rx_int(void) { return (acia_status & INTERUPT) && (acia_control & INTERUPT); }
 static int tx_int(void) { return (acia_status & TXD_REG_EMP) && ((acia_control & 0x60) == 0x20); }
@@ -79,14 +81,6 @@ static void acia_dcdlow(void)
 	acia_updateint();
 }
 
-static void acia_poll(void)
-{
-	if (!(acia_status & (TXD_REG_EMP | CTS))) {
-		acia_status |= TXD_REG_EMP;
-		acia_updateint();
-	}
-}
-
 static void acia_receive(uint8_t val)
 {
 	acia_rx = val;
@@ -94,10 +88,104 @@ static void acia_receive(uint8_t val)
 	acia_updateint();
 }
 
+/* ---- RS423 serial link ------------------------------------------------------
+ *
+ * While a link is connected and the serial ULA selects RS423, bytes the BBC
+ * sends go into rs423_out for Java to send to the other device, and bytes
+ * from the other device wait in rs423_in until the ACIA can take them.
+ * Both move at the baud rates set with *FX 7 and *FX 8. Incoming bytes are
+ * held while the OS raises RTS (its input buffer is full), so none are lost.
+ * Everything here runs on the emulator thread.
+ */
+
+#define RS423_BUF 4096
+
+static uint8_t rs423_out[RS423_BUF], rs423_in[RS423_BUF];
+static int out_head, out_tail, in_head, in_tail;
+static int link_connected;
+static int tx_ticks, rx_ticks;
+
+/* Serial ULA rate bits -> baud (bits 0-2 transmit, bits 3-5 receive). */
+static const int baud_rates[8] = {19200, 1200, 4800, 150, 9600, 300, 2400, 75};
+
+/* Time for one byte (start + 8 data + stop bits) in 128-cycle ticks. */
+static int byte_ticks(int rate)
+{
+	int t = (10 * 2000000 / baud_rates[rate & 7] + 127) / 128;
+	return t > 0 ? t : 1;
+}
+
+static void rs423_poll(void)
+{
+	if (tx_ticks > 0)
+		tx_ticks--;
+	if (!(acia_status & TXD_REG_EMP) && tx_ticks == 0) {
+		int next = (out_head + 1) % RS423_BUF;
+		if (next != out_tail) {          /* else wait for Java to send some */
+			rs423_out[out_head] = acia_tx;
+			out_head = next;
+			acia_status |= TXD_REG_EMP;
+			acia_updateint();
+			tx_ticks = byte_ticks(serial_reg);
+		}
+	}
+
+	if (rx_ticks > 0)
+		rx_ticks--;
+	if (rx_ticks == 0 && in_tail != in_head && !(acia_status & RXD_REG_FUL)
+			&& (acia_control & 0x60) != 0x40) {      /* 0x40: RTS high, wait */
+		acia_receive(rs423_in[in_tail]);
+		in_tail = (in_tail + 1) % RS423_BUF;
+		rx_ticks = byte_ticks(serial_reg >> 3);
+	}
+}
+
+static void acia_poll(void)
+{
+	if (link_connected && (serial_reg & 0x40)) {
+		rs423_poll();
+		return;
+	}
+	/* Tape, or RS423 with nothing connected: the byte is sent at once. */
+	if (!(acia_status & (TXD_REG_EMP | CTS))) {
+		acia_status |= TXD_REG_EMP;
+		acia_updateint();
+	}
+}
+
+void rs423_connect(int connected)
+{
+	link_connected = connected;
+	out_head = out_tail = in_head = in_tail = 0;
+	tx_ticks = rx_ticks = 0;
+}
+
+int rs423_take(uint8_t *dst, int max)
+{
+	int n = 0;
+	while (n < max && out_tail != out_head) {
+		dst[n++] = rs423_out[out_tail];
+		out_tail = (out_tail + 1) % RS423_BUF;
+	}
+	return n;
+}
+
+int rs423_give(const uint8_t *src, int len)
+{
+	int n = 0;
+	while (n < len) {
+		int next = (in_head + 1) % RS423_BUF;
+		if (next == in_tail)
+			break;                       /* full: Java keeps the rest */
+		rs423_in[in_head] = src[n++];
+		in_head = next;
+	}
+	return n;
+}
+
 /* ---- Serial ULA ----------------------------------------------------------- */
 
 static int motor;              /* cassette motor relay */
-static uint8_t serial_reg;
 
 void serial_write(uint16_t addr, uint8_t val)
 {
