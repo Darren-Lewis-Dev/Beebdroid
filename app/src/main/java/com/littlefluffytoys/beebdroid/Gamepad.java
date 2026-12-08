@@ -21,6 +21,7 @@ import android.view.MotionEvent;
  *   L1/R1 = first. A, L1 and R1 are also BBC joystick fire.
  * - START = SPACE, SELECT = ESCAPE.
  * - Hold R2 to fast-forward, L2 to rewind.
+ * - SELECT+START together (or the MODE/guide button) opens the menu.
  */
 final class Gamepad {
 	private static final int LEFT = 0, RIGHT = 1, UP = 2, DOWN = 3;
@@ -37,6 +38,19 @@ final class Gamepad {
 	private final int[] dirScancode = {-1, -1, -1, -1};    // key currently pressed per direction
 	private final android.util.SparseIntArray buttonScancode = new android.util.SparseIntArray();
 	private float stickX, stickY;
+	private boolean selectDown, startDown;
+
+	/** SELECT+START together opens the menu (for handhelds without a touch toolbar). */
+	private boolean menuCombo() {
+		if (selectDown && startDown) {
+			releaseButton(KeyEvent.KEYCODE_BUTTON_SELECT);
+			releaseButton(KeyEvent.KEYCODE_BUTTON_START);
+			selectDown = startDown = false;
+			host.openMenuFromGamepad();
+			return true;
+		}
+		return false;
+	}
 	private boolean fireDown;
 
 	Gamepad(Beebdroid host) {
@@ -88,10 +102,23 @@ final class Gamepad {
 			case KeyEvent.KEYCODE_BUTTON_X: button(e.getKeyCode(), 2, down); return true;
 			case KeyEvent.KEYCODE_BUTTON_Y: button(e.getKeyCode(), 3, down); return true;
 			case KeyEvent.KEYCODE_BUTTON_START:
+				startDown = down;
+				if (menuCombo()) {
+					return true;
+				}
 				fixedKey(e.getKeyCode(), BeebKeys.BBCKEY_SPACE, down);
 				return true;
 			case KeyEvent.KEYCODE_BUTTON_SELECT:
+				selectDown = down;
+				if (menuCombo()) {
+					return true;
+				}
 				fixedKey(e.getKeyCode(), BeebKeys.BBCKEY_ESCAPE, down);
+				return true;
+			case KeyEvent.KEYCODE_BUTTON_MODE:
+				if (down) {
+					host.openMenuFromGamepad();
+				}
 				return true;
 			case KeyEvent.KEYCODE_BUTTON_R2:
 				host.setFastForward(down);       // hold to fast-forward

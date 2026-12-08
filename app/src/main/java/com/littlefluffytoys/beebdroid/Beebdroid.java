@@ -288,7 +288,8 @@ public class Beebdroid extends AppCompatActivity
 
 	void clearRewind() {
 		rewindHead = rewindCount = 0;
-		if (!emu.isRewindEnabled()) {
+		// May run before the emulator thread exists (e.g. a launcher starting us)
+		if (emu != null && !emu.isRewindEnabled()) {
 			java.util.Arrays.fill(rewindBuf, null);
 		}
 	}
@@ -299,6 +300,14 @@ public class Beebdroid extends AppCompatActivity
 
 	void setRewinding(boolean on) {
 		emu.setRewinding(on);
+	}
+
+	/** Gamepad SELECT+START (or the MODE/guide button) opens the menu. */
+	void openMenuFromGamepad() {
+		View menu = findViewById(R.id.btnMenu);
+		if (menu != null) {
+			onMenuClicked(menu);
+		}
 	}
 
 	/** Hold-to-use buttons for fast-forward and rewind. */
@@ -721,6 +730,15 @@ public class Beebdroid extends AppCompatActivity
 			}
 		};
 		getOnBackPressedDispatcher().addCallback(this, backCallback);
+		// Started by a game launcher: BACK goes back to it (added later, so it
+		// takes priority over resetting the BBC)
+		launcherBackCallback = new OnBackPressedCallback(exitOnBack) {
+			@Override
+			public void handleOnBackPressed() {
+				finish();
+			}
+		};
+		getOnBackPressedDispatcher().addCallback(this, launcherBackCallback);
 		if (isTelevision()) {
 			// TV remotes: the D-pad is the BBC cursor keys, so BACK opens the menu
 			getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -745,7 +763,7 @@ public class Beebdroid extends AppCompatActivity
 				bbcSetCmos(Model.loadCmos(this));
 			}
 			bbcSetMachine(machine.machine, machine.swramMask);
-			currentController = Controllers.DEFAULT_CONTROLLER;
+			currentController = CustomControls.controllerFor(this, CustomControls.NO_DISK, Controllers.DEFAULT_CONTROLLER);
 			//if (UserPrefs.shouldShowSplashScreen(this)) {
 			//	startActivity(new Intent(Beebdroid.this, AboutActivity.class));
 			//}
@@ -865,6 +883,10 @@ public class Beebdroid extends AppCompatActivity
 			return;
 		}
 
+		// Launchers (Daijishō, ES-DE...) and links can choose the machine, and
+		// ask for BACK to return to them instead of resetting the BBC
+		applyLaunchOptions(intent.getStringExtra(EXTRA_MACHINE), isLauncherLaunch(intent));
+
 		if (Sharing.ACTION_PLAY_INSTALLED.equals(action)) {
 			// Home-screen / launcher shortcut for an installed disk
 			DiskInfo disk = InstalledDisks.getByKey(intent.getStringExtra(Sharing.EXTRA_DISK_KEY));
@@ -890,19 +912,71 @@ public class Beebdroid extends AppCompatActivity
 			return;
 		}
 		if ("content".equals(uri.getScheme()) || "file".equals(uri.getScheme())) {
-			importAndBoot(uri);
+			importAndBoot(uri, exitOnBack);
 		}
 	}
 
+	// ---- Launchers ----------------------------------------------------------------
+
+	/** Intent extra: machine to use, e.g. "b", "bplus128", "master" (see Model.indexForName). */
+	static final String EXTRA_MACHINE = "machine";
+	/** Intent extra: started by a launcher, so BACK returns to it. */
+	static final String EXTRA_LAUNCHER = "launcher";
+
+	/** BACK exits (back to the launcher) instead of resetting the BBC. */
+	private boolean exitOnBack;
+	private OnBackPressedCallback launcherBackCallback;
+
+	private static boolean isLauncherLaunch(Intent intent) {
+		Object v = (intent.getExtras() != null) ? intent.getExtras().get(EXTRA_LAUNCHER) : null;
+		if (v instanceof Boolean) {
+			return (Boolean) v;
+		}
+		return v != null && ("true".equalsIgnoreCase(v.toString()) || "1".equals(v.toString()));
+	}
+
+	private void applyLaunchOptions(String machine, boolean launcher) {
+		int index = Model.indexForName(machine);
+		if (index >= 0 && index != UserPrefs.getMachine(this)) {
+			selectMachine(index);        // queued before the disc is loaded
+		}
+		exitOnBack = launcher;
+		if (launcherBackCallback != null) {
+			launcherBackCallback.setEnabled(launcher);
+		}
+	}
+
+	/**
+	 * Launchers start a game from their own copy each time. Reuse the copy we
+	 * made last time (keeping anything the game saved to it), and only import
+	 * a file we haven't seen before.
+	 */
+	private DiskInfo previousLauncherImport(String name) {
+		String key = getSharedPreferences("launcher_imports", MODE_PRIVATE).getString(name, null);
+		DiskInfo disk = (key != null) ? InstalledDisks.getByKey(key) : null;
+		return (disk != null && disk.getFile() != null && disk.getFile().isFile()) ? disk : null;
+	}
+
 	/** Copies a disk image from another app into storage, then boots it. */
-	private void importAndBoot(final Uri uri) {
+	private void importAndBoot(final Uri uri, final boolean fromLauncher) {
 		final android.content.Context appContext = getApplicationContext();
 		common.Network.EXECUTOR.execute(() -> {
 			String name = DiskImporter.displayName(appContext, uri);
+			if (fromLauncher) {
+				final DiskInfo previous = previousLauncherImport(name);
+				if (previous != null) {
+					common.Network.MAIN.post(() -> loadDisk(previous, true));
+					return;
+				}
+			}
 			DiskInfo disk = null;
 			String error = null;
 			try {
 				disk = DiskImporter.importUri(appContext, uri, name);
+				if (fromLauncher) {
+					appContext.getSharedPreferences("launcher_imports", MODE_PRIVATE)
+							.edit().putString(name, disk.key).apply();
+				}
 			} catch (IOException | SecurityException e) {
 				error = "Could not open " + name + ": " + e.getMessage();
 			}
@@ -915,6 +989,9 @@ public class Beebdroid extends AppCompatActivity
 	 * Downloads the disk (HTTPS only), installs it and boots it.
 	 */
 	private void playFromLink(Uri link) {
+		// jsbeeb-style "model=" or our "machine=" choose the machine
+		String machine = link.getQueryParameter("machine");
+		applyLaunchOptions(machine != null ? machine : link.getQueryParameter("model"), exitOnBack);
 		final String disc = link.getQueryParameter("disc");
 		final Uri discUri = (disc != null) ? Uri.parse(disc) : null;
 		if (discUri == null || !"https".equalsIgnoreCase(discUri.getScheme()) || discUri.getHost() == null) {
@@ -1491,11 +1568,7 @@ public class Beebdroid extends AppCompatActivity
 		}
 
 		// Set the right controller for the disk
-		ControllerInfo controllerInfo = Controllers.controllersForKnownDisks.get(diskInfo.key);
-		if (controllerInfo == null) {
-			controllerInfo = Controllers.DEFAULT_CONTROLLER;
-		}
-		setController(controllerInfo);
+		setController(CustomControls.controllerFor(this, diskInfo.key, defaultControllerFor(diskInfo.key)));
 
 		// Show the controller overlay rather than the keyboard
 		showKeyboard(KeyboardState.KEYBOARD);
@@ -1791,6 +1864,8 @@ public class Beebdroid extends AppCompatActivity
 				chooseSidewaysRomBank();
 			} else if (id == R.id.menu_settings) {
 				startActivity(new Intent(this, SettingsActivity.class));
+			} else if (id == R.id.menu_game_controls) {
+				editGameControls();
 			} else if (id == R.id.menu_type_command) {
 				typeCommand();
 			} else if (id == R.id.menu_about) {
@@ -1918,6 +1993,90 @@ public class Beebdroid extends AppCompatActivity
 						Toast.LENGTH_LONG).show();
 			});
 		});
+	}
+
+	// ---- Game controls ----------------------------------------------------------
+
+	private String currentGameKey() {
+		return (diskInfo != null && diskInfo.key != null) ? diskInfo.key : CustomControls.NO_DISK;
+	}
+
+	/**
+	 * The layout a game gets without its own saved one: its built-in layout
+	 * (catalogue games), else the user's default (saved with no disk loaded),
+	 * else the standard one.
+	 */
+	private ControllerInfo defaultControllerFor(String gameKey) {
+		ControllerInfo c = Controllers.controllersForKnownDisks.get(gameKey);
+		if (c != null) {
+			return c;
+		}
+		if (!CustomControls.NO_DISK.equals(gameKey)) {
+			return CustomControls.controllerFor(this, CustomControls.NO_DISK, Controllers.DEFAULT_CONTROLLER);
+		}
+		return Controllers.DEFAULT_CONTROLLER;
+	}
+
+	/** "Game controls": edit this game's on-screen and gamepad keys. */
+	private void editGameControls() {
+		String key = currentGameKey();
+		int[] slots = CustomControls.load(this, key);
+		if (slots == null) {
+			slots = CustomControls.fromController(currentController != null ? currentController : defaultControllerFor(key));
+		}
+		String title = (diskInfo != null && diskInfo.title != null) ? diskInfo.title : getString(R.string.controls_no_disk);
+		showControlsEditor(key, title, slots);
+	}
+
+	private void showControlsEditor(final String gameKey, final String title, final int[] slots) {
+		final String[] rows = new String[CustomControls.SLOTS];
+		for (int i = 0; i < CustomControls.SLOTS; i++) {
+			String slotName = (i < 4) ? getString(DIRECTION_NAMES[i]) : getString(R.string.controls_button, i - 3, GAMEPAD_BUTTONS[i - 4]);
+			String keyName = (slots[i] == CustomControls.NONE) ? getString(R.string.controls_none) : CustomControls.keyName(slots[i]);
+			rows[i] = slotName + ":  " + keyName;
+		}
+		new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+				.setTitle(getString(R.string.controls_title, title))
+				.setItems(rows, (d, which) -> pickControlKey(gameKey, title, slots, which))
+				.setPositiveButton(R.string.controls_save, (d, w) -> {
+					CustomControls.save(this, gameKey, slots);
+					applyControls(gameKey);
+					Toast.makeText(this, R.string.controls_saved, Toast.LENGTH_SHORT).show();
+				})
+				.setNeutralButton(R.string.controls_reset, (d, w) -> {
+					CustomControls.remove(this, gameKey);
+					applyControls(gameKey);
+					Toast.makeText(this, R.string.controls_reset_done, Toast.LENGTH_SHORT).show();
+				})
+				.setNegativeButton(android.R.string.cancel, null)
+				.show();
+	}
+
+	private static final int[] DIRECTION_NAMES = {
+		R.string.controls_left, R.string.controls_right, R.string.controls_up, R.string.controls_down};
+	private static final String[] GAMEPAD_BUTTONS = {"A", "B", "X", "Y"};
+
+	/** Pick the BBC key for one slot, then come back to the editor. */
+	private void pickControlKey(String gameKey, String title, int[] slots, int slot) {
+		String[] names = new String[CustomControls.KEY_NAMES.length + 1];
+		names[0] = getString(R.string.controls_none);
+		System.arraycopy(CustomControls.KEY_NAMES, 0, names, 1, CustomControls.KEY_NAMES.length);
+		int checked = (slots[slot] == CustomControls.NONE) ? 0 : CustomControls.keyIndex(slots[slot]) + 1;
+		new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+				.setTitle(R.string.controls_pick_key)
+				.setSingleChoiceItems(names, checked, (d, which) -> {
+					slots[slot] = (which == 0) ? CustomControls.NONE : CustomControls.KEY_CODES[which - 1];
+					d.dismiss();
+					showControlsEditor(gameKey, title, slots);
+				})
+				.setOnCancelListener(d -> showControlsEditor(gameKey, title, slots))
+				.show();
+	}
+
+	/** Use the (possibly just changed) layout now and show the game controls. */
+	private void applyControls(String gameKey) {
+		setController(CustomControls.controllerFor(this, gameKey, defaultControllerFor(gameKey)));
+		showKeyboard(KeyboardState.CONTROLLER);
 	}
 
 	// ---- Blank discs and exporting --------------------------------------------

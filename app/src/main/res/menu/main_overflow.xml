@@ -17,6 +17,7 @@
         <menu>
             <item android:id="@+id/menu_switch_input" android:title="@string/button_switch_keyboard" />
             <item android:id="@+id/menu_paste" android:title="@string/menu_paste" />
+            <item android:id="@+id/menu_game_controls" android:title="@string/menu_game_controls" />
             <item android:id="@+id/menu_type_command" android:title="@string/menu_type_command" />
         </menu>
     </item>

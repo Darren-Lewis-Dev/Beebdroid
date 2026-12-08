@@ -107,10 +107,11 @@ Done: fast-forward, rewind, CRT look, picture shape and border trimming,
 a command box for text adventures, saving to disc with blank discs and
 export, a Settings screen, and user-supplied sideways ROMs.
 
+Also done: custom keys per game, and launcher and handheld support
+(ES-DE and Daijishō configs, machine choice, BACK to the launcher,
+SELECT+START for the menu).
+
 Still open:
-- **Custom keys per game:** the most requested feature in 2014. Assign
-  on-screen and gamepad buttons to BBC keys, saved per game. Later, read
-  bbcmicro.co.uk's per-game `KEY.x=y` mappings.
-- **Retro handhelds and launchers:** Daijishō and ES-DE setups, and
-  letting the launcher choose the machine (SuperBadger99 and Stainy in the
-  "Please could someone build a new beebdroid" thread).
+- Reading bbcmicro.co.uk's per-game `KEY.x=y` mappings into game controls.
+- Testing inside ES-DE and Daijishō on a real handheld. Ask in the StarDot
+  thread, where SuperBadger99 and Stainy were interested.

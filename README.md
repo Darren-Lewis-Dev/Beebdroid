@@ -73,6 +73,8 @@ Bluetooth and USB gamepads work without setup:
 - **START:** SPACE.
 - **SELECT:** ESCAPE.
 - **R2 / L2 (hold):** fast-forward / rewind.
+- **SELECT+START:** open the menu.
+- **Game controls…** changes which BBC keys the D-pad and A/B/X/Y press.
 
 ## Keyboard and mouse
 
@@ -105,6 +107,49 @@ In **⋮ → Settings**:
 - **Hold ⏪** (or L2) to go back in time, one second per step, up to 10
   seconds. Let go to carry on from there. It can be turned off in Settings,
   which also frees about 4 MB of memory.
+
+## Game controls
+
+**⋮ → Keyboard and mouse… → Game controls…** sets the controls for the game
+in the drive:
+
+- **Left, Right, Up, Down:** the on-screen D-pad, and a gamepad's D-pad
+  or left stick.
+- **Buttons 1–4:** on-screen buttons, and gamepad **A, B, X, Y**.
+
+Tap a control to choose its BBC key (or "not used"), then **Save**.
+**Reset to default** goes back to the game's built-in layout. Each game
+keeps its own controls. With no disk loaded, you set your own default,
+which applies to every game that has no built-in or saved layout.
+
+## Game launchers (Daijishō, ES-DE) and handhelds
+
+Beebdroid can be started by front-end launchers on Android phones and
+handhelds such as Retroid and Anbernic. Install Beebdroid first, then:
+
+- **ES-DE:** copy both files from
+  [`docs/launchers/es-de`](docs/launchers/es-de) into the
+  `ES-DE/custom_systems` folder and restart ES-DE. Put your `.ssd`, `.dsd`,
+  `.uef` or `.zip` files in ES-DE's `bbcmicro` ROMs folder. Beebdroid
+  (Model B) becomes the default; the B+ and Master versions are available
+  as an alternative emulator per game.
+- **Daijishō:** import
+  [`docs/launchers/daijisho/BBCMicro.json`](docs/launchers/daijisho/BBCMicro.json)
+  as a platform. It is Daijishō's own BBC Micro platform with Beebdroid
+  players (Model B, B+ 128K and Master 128) added.
+
+When a launcher starts a game:
+- **BACK** returns to the launcher instead of resetting the BBC.
+- **SELECT+START** (or a MODE/guide button) opens Beebdroid's menu.
+  SELECT on its own is ESCAPE, so the BBC may see one ESCAPE first.
+- Things the game saves to disc are kept. Beebdroid reuses its copy of a
+  game rather than re-importing it each time.
+
+Launchers and links can choose the machine with an intent extra
+`machine` (`b`, `bswram`, `bplus`, `bplus128` or `master`). Add
+`launcher` (`true`) to make BACK return to the launcher. Play links accept
+`machine=` or jsbeeb's `model=`, for example
+`beebdroid://play?disc=…&model=Master`.
 
 ## Display
 

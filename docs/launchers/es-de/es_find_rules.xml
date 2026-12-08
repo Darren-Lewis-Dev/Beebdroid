@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<!-- ES-DE (Android): lets ES-DE find Beebdroid. Copy to ES-DE/custom_systems/ -->
+<ruleList>
+    <emulator name="BEEBDROID">
+        <!-- Beebdroid BBC Micro emulator -->
+        <rule type="androidpackage">
+            <entry>com.littlefluffytoys.beebdroid/com.littlefluffytoys.beebdroid.Beebdroid</entry>
+        </rule>
+    </emulator>
+</ruleList>

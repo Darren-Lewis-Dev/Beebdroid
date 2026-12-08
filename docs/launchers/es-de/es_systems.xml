@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<!-- ES-DE (Android): adds Beebdroid to the BBC Micro system, keeping ES-DE's
+     own MAME4droid and b2 entries. Copy to ES-DE/custom_systems/
+     The first command is the default; pick another per game in ES-DE's
+     metadata editor (Alternative emulator). -->
+<systemList>
+    <system>
+        <name>bbcmicro</name>
+        <fullname>Acorn Computers BBC Micro</fullname>
+        <path>%ROMPATH%/bbcmicro</path>
+        <extension>.dsd .DSD .img .IMG .ssd .SSD .uef .UEF .7z .7Z .zip .ZIP</extension>
+        <command label="Beebdroid (Model B)">%EMULATOR_BEEBDROID% %ACTION%=android.intent.action.VIEW %DATA%=%ROMPROVIDER% %EXTRA_machine%=b %EXTRABOOL_launcher%=true</command>
+        <command label="Beebdroid (B+ 128K)">%EMULATOR_BEEBDROID% %ACTION%=android.intent.action.VIEW %DATA%=%ROMPROVIDER% %EXTRA_machine%=bplus128 %EXTRABOOL_launcher%=true</command>
+        <command label="Beebdroid (Master 128)">%EMULATOR_BEEBDROID% %ACTION%=android.intent.action.VIEW %DATA%=%ROMPROVIDER% %EXTRA_machine%=master %EXTRABOOL_launcher%=true</command>
+        <command label="MAME4droid Current (Standalone)">%EMULATOR_MAME4DROID-CURRENT% %ACTION%=android.intent.action.VIEW %EXTRA_cli_params%="-rompath '%GAMEDIRRAW%;%ROMPATHRAW%/bbcmicro' -autoboot_delay '2' -autoboot_command '*cat\n\n*exec !boot\n' -analogue acornjoy -flop1 '%ROMRAW%'" %DATA%=bbcb</command>
+        <command label="b2">%EMULATOR_RETROARCH% %EXTRA_CONFIGFILE%=%EXTERNALDATA%/Android/data/%ANDROIDPACKAGE%/files/retroarch.cfg %EXTRA_LIBRETRO%=%INTERNALDATA%/%ANDROIDPACKAGE%/cores/b2_libretro_android.so %EXTRA_ROM%=%ROM%</command>
+        <platform>bbcmicro</platform>
+        <theme>bbcmicro</theme>
+    </system>
+</systemList>

@@ -55,6 +55,41 @@ public class Model {
 				new String[0], 0x00F0),
 	};
 
+	/**
+	 * Machine for a name given by a launcher or link, or -1 if unknown.
+	 * Accepts Beebdroid's names (b, bswram, bplus, bplus128, master), jsbeeb
+	 * model names (B-DFS0.9, B, BPlus, Master...) and the menu index (0-4).
+	 */
+	public static int indexForName(String name) {
+		if (name == null) {
+			return -1;
+		}
+		String n = name.trim().toLowerCase(java.util.Locale.ROOT).replace(" ", "").replace("-", "").replace("_", "");
+		if (n.isEmpty()) {
+			return -1;
+		}
+		if (n.matches("[0-9]+")) {
+			int i = Integer.parseInt(n);
+			return (i >= 0 && i < SupportedModels.length) ? i : -1;
+		}
+		if (n.startsWith("master")) {
+			return 4;
+		}
+		if (n.equals("bplus128") || n.equals("b+128") || n.equals("b+128k") || n.equals("bplus128k")) {
+			return 3;
+		}
+		if (n.startsWith("bplus") || n.startsWith("b+")) {
+			return 2;
+		}
+		if (n.equals("bswram") || n.equals("bsidewaysram") || n.equals("b64k")) {
+			return 1;
+		}
+		if (n.equals("b") || n.equals("modelb") || n.equals("bbcb") || n.startsWith("bdfs") || n.startsWith("bbcbdfs")) {
+			return 0;
+		}
+		return -1;
+	}
+
 	public static ModelInfo forIndex(int index) {
 		return (index >= 0 && index < SupportedModels.length) ? SupportedModels[index] : SupportedModels[0];
 	}

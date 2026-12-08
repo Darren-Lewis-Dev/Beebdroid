@@ -103,4 +103,18 @@
     <string name="blank_disc_failed">Couldn\'t create a blank disc</string>
     <string name="disk_exported">Disk saved</string>
     <string name="disk_export_failed">Couldn\'t save the disk there</string>
+    <string name="menu_game_controls">Game controls…</string>
+    <string name="controls_title">Controls: %1$s</string>
+    <string name="controls_no_disk">your default for other games</string>
+    <string name="controls_left">Left</string>
+    <string name="controls_right">Right</string>
+    <string name="controls_up">Up</string>
+    <string name="controls_down">Down</string>
+    <string name="controls_button">Button %1$d (%2$s)</string>
+    <string name="controls_none">not used</string>
+    <string name="controls_pick_key">Choose a BBC key</string>
+    <string name="controls_save">Save</string>
+    <string name="controls_reset">Reset to default</string>
+    <string name="controls_saved">Controls saved</string>
+    <string name="controls_reset_done">Back to the game\'s default controls</string>
 </resources>

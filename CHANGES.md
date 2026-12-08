@@ -411,6 +411,35 @@ Commits `2b48de2` to `fd9b3a7`.
   - No regressions: all three machines still boot, and Repton 3, Elite and
     Starquake load.
 
+### Custom game controls and launcher support
+
+- **Game controls** (`CustomControls`): per-game layouts.
+  - Each layout has four directions and four buttons, each set to a BBC
+    key, and is saved per disk key.
+  - A layout becomes an ordinary `ControllerInfo`, so it drives both the
+    on-screen controls and gamepads (D-pad/stick and A, B, X, Y).
+  - Saving a layout with no disk loaded sets the user's default for games
+    without a built-in layout.
+- **Launchers:**
+  - Intent extra `machine` (and `machine=`/`model=` in play links) chooses
+    the machine; jsbeeb model names are accepted.
+  - Extra `launcher` makes BACK return to the launcher.
+  - A game a launcher has already sent is reused, which keeps disc saves.
+  - SELECT+START or MODE opens the menu.
+  - Ready-made ES-DE (`es_find_rules.xml`, `es_systems.xml`) and Daijishō
+    (`BBCMicro.json`) configs are in `docs/launchers`.
+- **Fixed:** a crash when a launcher or link chose the machine before the
+  emulator thread had started.
+- **Tested on the emulator:**
+  - Editing the default layout changes the on-screen button immediately;
+    the on-screen button and gamepad A both type the chosen key.
+  - A play link with `machine=master` and `launcher=true` switched to the
+    Master and booted the game, and BACK returned to the home screen.
+  - A content-URI launch with `machine=b` imported and booted the game; a
+    relaunch reused the copy (same modification time).
+  - SELECT+START opened the menu.
+  - Not tried inside ES-DE or Daijishō themselves, or on a handheld.
+
 ## Phase 4 verification (2026-12-07)
 
 **Device:** Android Emulator 37.3.10 on Windows (WHPX). Image
