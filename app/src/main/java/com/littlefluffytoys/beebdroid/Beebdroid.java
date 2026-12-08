@@ -141,6 +141,10 @@ public class Beebdroid extends AppCompatActivity
 	/** Called on the emulator thread after each 1/50s frame. */
 	void onFrame(final int trigger) {
 		emuFrame++;
+		if (emuFrame % REWIND_EVERY_FRAMES == 0 && emu != null
+				&& emu.isRewindEnabled() && !emu.isRewinding()) {
+			recordRewind();
+		}
 		if (pcLetters && (emuFrame % 5) == 0) {
 			capsLockOff = (bbcPeek(0x25A) & 0x10) != 0;
 		}
@@ -243,6 +247,86 @@ public class Beebdroid extends AppCompatActivity
 	/** Fast-forward multiplier from Settings. */
 	private int fastForwardSpeed = 4;
 
+	// ---- Fast-forward and rewind ---------------------------------------
+	// Rewind keeps a snapshot of the machine every emulated second (the last
+	// 10, about 4 MB). Holding rewind restores them one by one, newest first;
+	// releasing carries on from there. The history is cleared whenever the
+	// game, tape, machine or saved state changes. Emulator thread only.
+
+	private static final int REWIND_SLOTS = 10;
+	private static final int REWIND_EVERY_FRAMES = 50;
+	private final byte[][] rewindBuf = new byte[REWIND_SLOTS][];
+	private int rewindHead, rewindCount;
+
+	private void recordRewind() {
+		int i = rewindHead;
+		if (rewindBuf[i] == null) {
+			rewindBuf[i] = new byte[SavedGameInfo.MACHINE_STATE_MAX];
+		}
+		if (bbcSerialize(rewindBuf[i]) > 0) {
+			rewindHead = (i + 1) % REWIND_SLOTS;
+			rewindCount = Math.min(REWIND_SLOTS, rewindCount + 1);
+		}
+	}
+
+	/** One step back: restore the newest snapshot and draw a frame of it. */
+	void rewindStep() {
+		if (rewindCount == 0) {
+			return;                      // nothing older to go back to
+		}
+		rewindHead = (rewindHead - 1 + REWIND_SLOTS) % REWIND_SLOTS;
+		rewindCount--;
+		bbcDeserialize(rewindBuf[rewindHead]);
+		onFrame(bbcRun());
+	}
+
+	void clearRewind() {
+		rewindHead = rewindCount = 0;
+		if (!emu.isRewindEnabled()) {
+			java.util.Arrays.fill(rewindBuf, null);
+		}
+	}
+
+	void setFastForward(boolean on) {
+		emu.setSpeed(on ? fastForwardSpeed : 1);
+	}
+
+	void setRewinding(boolean on) {
+		emu.setRewinding(on);
+	}
+
+	/** Hold-to-use buttons for fast-forward and rewind. */
+	@android.annotation.SuppressLint("ClickableViewAccessibility")
+	private void setUpSpeedButtons() {
+		View ff = findViewById(R.id.btnFastForward);
+		View rw = findViewById(R.id.btnRewind);
+		if (ff != null) {
+			ff.setOnTouchListener((v, e) -> holdButton(v, e, this::setFastForward));
+		}
+		if (rw != null) {
+			rw.setOnTouchListener((v, e) -> holdButton(v, e, this::setRewinding));
+		}
+	}
+
+	private static boolean holdButton(View v, MotionEvent e, java.util.function.Consumer<Boolean> action) {
+		switch (e.getActionMasked()) {
+			case MotionEvent.ACTION_DOWN:
+				v.setPressed(true);
+				action.accept(true);
+				return true;
+			case MotionEvent.ACTION_UP:
+			case MotionEvent.ACTION_CANCEL:
+				v.setPressed(false);
+				action.accept(false);
+				if (e.getActionMasked() == MotionEvent.ACTION_UP) {
+					v.performClick();
+				}
+				return true;
+			default:
+				return true;
+		}
+	}
+
 	/** Reads the Settings screen's choices (called on start and on return from Settings). */
 	private void applySettings() {
 		boolean mouse = UserPrefs.getMouseJoystick(this);
@@ -258,6 +342,10 @@ public class Beebdroid extends AppCompatActivity
 		onEmu(() -> bbcSetDisplay(display));
 		fastForwardSpeed = UserPrefs.getFastForwardSpeed(this);
 		emu.setRewindEnabled(UserPrefs.getRewind(this));
+		View rw = findViewById(R.id.btnRewind);
+		if (rw != null) {
+			rw.setVisibility(emu.isRewindEnabled() ? View.VISIBLE : View.GONE);
+		}
 	}
 
 	/** "Type a command": types a line with the phone's own keyboard (handy for adventures). */
@@ -642,6 +730,7 @@ public class Beebdroid extends AppCompatActivity
 		screenHolder.addCallback(emu);
 		externalDisplay = new ExternalDisplay(this);
 		emu.start();
+		setUpSpeedButtons();
 
 		setController(currentController);
 		showKeyboard(keyboardShowing);
@@ -730,6 +819,7 @@ public class Beebdroid extends AppCompatActivity
 				diskImage = img;
 				onEmu(() -> {
 					bbcBreak(0);
+					clearRewind();
 					bbcLoadDisc(img, 1, 0);
 				});
 			}
@@ -1000,6 +1090,8 @@ public class Beebdroid extends AppCompatActivity
 	public void onStop() {
 		super.onStop();
 		visible = false;
+		emu.setSpeed(1);
+		emu.setRewinding(false);
 		updatePaused();
 		externalDisplay.stop();
 		unregisterReceiver(noisyReceiver);
@@ -1234,7 +1326,10 @@ public class Beebdroid extends AppCompatActivity
 				din.skip(info.offsetToMachineData);
 				int cbMachine = din.readInt();
 				din.readFully(buffer, 0, Math.min(cbMachine, buffer.length));
-				onEmu(() -> bbcDeserialize(buffer));
+				onEmu(() -> {
+					clearRewind();
+					bbcDeserialize(buffer);
+				});
 				din.close();				
 				Toast.makeText(this, "Restored", Toast.LENGTH_SHORT).show();
 			}
@@ -1272,6 +1367,7 @@ public class Beebdroid extends AppCompatActivity
 				if (reset) {
 					bbcBreak(0);
 				}
+				clearRewind();
 				bbcLoadDisc(img, 0, doubleSided);
 			});
 			// Give the OS time to reset before typing the boot command
@@ -1280,7 +1376,10 @@ public class Beebdroid extends AppCompatActivity
 		}
 		else {
 			final int autoboot = bootIt ? 1 : 0;
-			onEmu(() -> bbcLoadDisc(img, autoboot, doubleSided));
+			onEmu(() -> {
+				clearRewind();
+				bbcLoadDisc(img, autoboot, doubleSided);
+			});
 		}
 
 		// Set the right controller for the disk
@@ -1303,6 +1402,7 @@ public class Beebdroid extends AppCompatActivity
 			if (reset) {
 				bbcBreak(0);
 			}
+			clearRewind();
 			if (!bbcLoadTape(path)) {
 				handler.post(() -> Toast.makeText(this, "Could not read tape image", Toast.LENGTH_SHORT).show());
 			}
@@ -1520,6 +1620,9 @@ public class Beebdroid extends AppCompatActivity
 		if (audioMuted) {
 			return;   // another app has audio focus
 		}
+		if (emu != null && (emu.isFastForwarding() || emu.isRewinding())) {
+			return;   // silent while fast-forwarding or rewinding
+		}
 		if (audio == null) {
 			// Creation failed earlier (for example straight after install);
 			// try again occasionally rather than staying silent for good.
@@ -1710,6 +1813,7 @@ public class Beebdroid extends AppCompatActivity
 		onEmu(() -> {
 			model.loadRoms(getApplicationContext(), machine);
 			SidewaysRoms.applyAll(getApplicationContext(), model, index);
+			clearRewind();
 			if (machine.machine == Model.MACHINE_MASTER) {
 				bbcSetCmos(Model.loadCmos(getApplicationContext()));
 			}

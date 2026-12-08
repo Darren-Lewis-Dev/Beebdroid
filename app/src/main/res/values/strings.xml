@@ -95,4 +95,6 @@
     </string-array>
     <string name="type_command_hint">e.g. OPEN DOOR</string>
     <string name="type_command_send">Type it</string>
+    <string name="rewind">Rewind (hold)</string>
+    <string name="fast_forward">Fast-forward (hold)</string>
 </resources>

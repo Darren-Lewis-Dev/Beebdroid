@@ -17,6 +17,35 @@
         android:gravity="right"
         >
         <ImageView
+            android:id="@+id/btnRewind"
+            android:layout_width="56dp"
+            android:layout_height="?attr/actionBarSize"
+            android:layout_gravity="center"
+            android:scaleType="centerInside"
+            android:background="@drawable/button_bg"
+            android:src="@drawable/ic_fast_rewind"
+            android:clickable="true"
+            android:focusable="false"
+            android:contentDescription="@string/rewind"
+            />
+        <ImageView
+            android:id="@+id/btnFastForward"
+            android:layout_width="56dp"
+            android:layout_height="?attr/actionBarSize"
+            android:layout_gravity="center"
+            android:scaleType="centerInside"
+            android:background="@drawable/button_bg"
+            android:src="@drawable/ic_fast_forward"
+            android:clickable="true"
+            android:focusable="false"
+            android:contentDescription="@string/fast_forward"
+            />
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1"
+            />
+        <ImageView
             android:layout_width="?attr/actionBarSize"
             android:layout_height="?attr/actionBarSize"
             android:layout_gravity="center"

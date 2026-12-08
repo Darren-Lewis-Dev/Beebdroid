@@ -66,10 +66,48 @@ final class EmulatorThread extends Thread implements SurfaceHolder.Callback {
 		}
 	}
 
+	// ---- Fast-forward and rewind (any thread) ---------------------------
+
+	/** Emulated frames per 20ms while fast-forwarding; 1 = normal speed. */
+	private volatile int speed = 1;
+	private volatile boolean rewinding;
 	private volatile boolean rewindEnabled = true;
+	private static final long REWIND_STEP_NS = 250_000_000L;   // one second back per step
+
+	void setSpeed(int s) {
+		speed = Math.max(1, s);
+		wake();
+	}
+
+	boolean isFastForwarding() {
+		return speed > 1;
+	}
+
+	void setRewinding(boolean on) {
+		rewinding = on && rewindEnabled;
+		wake();
+	}
+
+	boolean isRewinding() {
+		return rewinding;
+	}
 
 	void setRewindEnabled(boolean on) {
 		rewindEnabled = on;
+		if (!on) {
+			rewinding = false;
+			post(host::clearRewind);     // free the memory
+		}
+	}
+
+	boolean isRewindEnabled() {
+		return rewindEnabled;
+	}
+
+	private void wake() {
+		synchronized (lock) {
+			lock.notifyAll();
+		}
 	}
 
 	void shutdown() {
@@ -198,20 +236,33 @@ final class EmulatorThread extends Thread implements SurfaceHolder.Callback {
 					host.bbcInitGl(w, h);
 				}
 
-				// Run up to a few frames to catch up after short stalls
 				int frames = 0;
 				long now = System.nanoTime();
-				if (now - next > MAX_LAG_NS) {
-					next = now;      // long stall (e.g. debugger, GC): resync
-				}
-				while (now >= next && frames < MAX_CATCHUP_FRAMES) {
-					long start = System.nanoTime();
-					int trigger = host.bbcRun();
-					host.onFrame(trigger);
-					next += FRAME_NS;
-					frames++;
-					now = System.nanoTime();
-					reportWork(now - start);
+				if (rewinding) {
+					// Step back through the recent snapshots while rewind is held
+					if (now >= nextRewindStep) {
+						host.rewindStep();
+						nextRewindStep = now + REWIND_STEP_NS;
+					}
+					next = now + FRAME_NS;      // resume smoothly on release
+				} else {
+					nextRewindStep = 0;
+					// Fast-forward runs several frames per 20ms; otherwise one.
+					// Run up to a few frames to catch up after short stalls.
+					int mult = speed;
+					long frameNs = FRAME_NS / mult;
+					if (now - next > MAX_LAG_NS) {
+						next = now;      // long stall (e.g. debugger, GC): resync
+					}
+					while (now >= next && frames < MAX_CATCHUP_FRAMES * mult) {
+						long start = System.nanoTime();
+						int trigger = host.bbcRun();
+						host.onFrame(trigger);
+						next += frameNs;
+						frames++;
+						now = System.nanoTime();
+						reportWork(now - start);
+					}
 				}
 
 				long sleepNs = next - System.nanoTime();
@@ -240,6 +291,8 @@ final class EmulatorThread extends Thread implements SurfaceHolder.Callback {
 	// it can pick a suitable clock speed/core instead of guessing.
 
 	private Object hintSession;      // PerformanceHintManager.Session
+	private long nextRewindStep;
+	private int skipCount;
 
 	private void openHintSession() {
 		if (android.os.Build.VERSION.SDK_INT < 31) {
@@ -283,6 +336,12 @@ final class EmulatorThread extends Thread implements SurfaceHolder.Callback {
 
 	/** Called from native videoCallback via Beebdroid at the end of a frame. */
 	void swapBuffers() {
+		// Showing a frame waits for the display (60Hz), which would cap
+		// fast-forward at about 1.2x, so only show every Nth frame then.
+		int mult = speed;
+		if (mult > 1 && (++skipCount % mult) != 0) {
+			return;
+		}
 		if (eglSurface != EGL14.EGL_NO_SURFACE) {
 			EGL14.eglSwapBuffers(eglDisplay, eglSurface);
 		}

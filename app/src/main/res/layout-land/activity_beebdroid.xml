@@ -77,6 +77,30 @@
 	android:layout_height="48dp"
 	android:background="@drawable/tab"
 />
+<ImageView
+	android:id="@+id/btnRewind"
+	android:layout_width="48dp"
+	android:layout_height="48dp"
+	android:layout_below="@id/btnInput"
+	android:background="@drawable/tab"
+	android:scaleType="centerInside"
+	android:src="@drawable/ic_fast_rewind"
+	android:focusable="false"
+	android:contentDescription="@string/rewind"
+/>
+
+<ImageView
+	android:id="@+id/btnFastForward"
+	android:layout_width="48dp"
+	android:layout_height="48dp"
+	android:layout_below="@id/btnRewind"
+	android:background="@drawable/tab"
+	android:scaleType="centerInside"
+	android:src="@drawable/ic_fast_forward"
+	android:focusable="false"
+	android:contentDescription="@string/fast_forward"
+/>
+
 <TextView 
 	android:id="@+id/fps"
 	android:layout_width="fill_parent"

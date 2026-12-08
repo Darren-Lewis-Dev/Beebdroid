@@ -20,6 +20,7 @@ import android.view.MotionEvent;
  *   in order: A = first action, B = second, X = third, Y = fourth;
  *   L1/R1 = first. A, L1 and R1 are also BBC joystick fire.
  * - START = SPACE, SELECT = ESCAPE.
+ * - Hold R2 to fast-forward, L2 to rewind.
  */
 final class Gamepad {
 	private static final int LEFT = 0, RIGHT = 1, UP = 2, DOWN = 3;
@@ -91,6 +92,12 @@ final class Gamepad {
 				return true;
 			case KeyEvent.KEYCODE_BUTTON_SELECT:
 				fixedKey(e.getKeyCode(), BeebKeys.BBCKEY_ESCAPE, down);
+				return true;
+			case KeyEvent.KEYCODE_BUTTON_R2:
+				host.setFastForward(down);       // hold to fast-forward
+				return true;
+			case KeyEvent.KEYCODE_BUTTON_L2:
+				host.setRewinding(down);         // hold to rewind
 				return true;
 			default:
 				return false;
