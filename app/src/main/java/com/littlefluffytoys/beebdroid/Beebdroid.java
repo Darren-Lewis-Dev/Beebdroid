@@ -136,7 +136,7 @@ public class Beebdroid extends AppCompatActivity
 	public native int bbcPeek(int addr);
 	/** 1 if the disc has been written to since the last call. */
 	public native int bbcTakeDiscChanged();
-	/** Display options: 1 = trim unused borders, 2 = keep picture shape, 4 = CRT look. */
+	/** Display options: 1 = trim borders, 2 = keep shape, 4 = CRT look, 8 = taller in portrait. */
 	public native void bbcSetDisplay(int flags);
 
 	long time_fps;
@@ -351,8 +351,10 @@ public class Beebdroid extends AppCompatActivity
 		}
 		mouseJoystick = mouse;
 		pcLetters = UserPrefs.getPcLetters(this);
+		String shape = UserPrefs.getPictureShape(this);
 		final int display = (UserPrefs.getTrimBorders(this) ? 1 : 0)
-				| (UserPrefs.getKeepShape(this) ? 2 : 0)
+				| ("stretch".equals(shape) ? 0 : 2)
+				| ("portrait".equals(shape) ? 8 : 0)
 				| (UserPrefs.getCrtEffect(this) ? 4 : 0);
 		onEmu(() -> bbcSetDisplay(display));
 		fastForwardSpeed = UserPrefs.getFastForwardSpeed(this);
@@ -802,6 +804,10 @@ public class Beebdroid extends AppCompatActivity
 					toggleKeyboard();
 				}    	
 			});
+		}
+		View btnType = findViewById(R.id.btnTypeCommand);
+		if (btnType != null) {
+			btnType.setOnClickListener(v -> typeCommand());
 		}
 		tvFps = (TextView)findViewById(R.id.fps);
 

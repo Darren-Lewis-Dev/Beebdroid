@@ -101,6 +101,18 @@
 	android:contentDescription="@string/fast_forward"
 />
 
+<ImageView
+	android:id="@+id/btnTypeCommand"
+	android:layout_width="48dp"
+	android:layout_height="48dp"
+	android:layout_below="@id/btnFastForward"
+	android:background="@drawable/tab"
+	android:scaleType="centerInside"
+	android:src="@drawable/ic_text_fields"
+	android:focusable="false"
+	android:contentDescription="@string/menu_type_command"
+/>
+
 <TextView 
 	android:id="@+id/fps"
 	android:layout_width="fill_parent"

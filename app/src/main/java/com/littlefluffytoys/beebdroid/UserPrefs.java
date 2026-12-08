@@ -41,8 +41,18 @@ public class UserPrefs {
 		return prefs(context).getBoolean("TrimBorders", true);
 	}
 
-	public static boolean getKeepShape(Context context) {
-		return prefs(context).getBoolean("KeepShape", true);
+	/**
+	 * Picture shape: "portrait" (default: true shape in landscape; in portrait
+	 * up to 1.6x taller, as the original Beebdroid looked), "true" or "stretch".
+	 * Earlier 2.2 test builds had an on/off "KeepShape" switch.
+	 */
+	public static String getPictureShape(Context context) {
+		SharedPreferences p = prefs(context);
+		String s = p.getString("PictureShape", null);
+		if (s != null) {
+			return s;
+		}
+		return p.getBoolean("KeepShape", true) ? "portrait" : "stretch";
 	}
 
 	public static boolean getCrtEffect(Context context) {

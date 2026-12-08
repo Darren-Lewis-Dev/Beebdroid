@@ -72,8 +72,6 @@
     <string name="settings_display">Display</string>
     <string name="settings_trim_borders">Trim unused borders</string>
     <string name="settings_trim_borders_summary">Show only the part of the screen the program uses</string>
-    <string name="settings_keep_shape">Keep picture shape</string>
-    <string name="settings_keep_shape_summary">Show the picture in the BBC\'s proportions instead of stretching it</string>
     <string name="settings_crt">CRT look</string>
     <string name="settings_crt_summary">Scanlines and a slight curve, like an old TV</string>
     <string name="settings_speed">Speed</string>
@@ -114,7 +112,18 @@
     <string name="controls_none">not used</string>
     <string name="controls_pick_key">Choose a BBC key</string>
     <string name="controls_save">Save</string>
-    <string name="controls_reset">Reset to default</string>
+    <string name="controls_reset">Reset</string>
     <string name="controls_saved">Controls saved</string>
     <string name="controls_reset_done">Back to the game\'s default controls</string>
+    <string name="settings_picture_shape">Picture shape</string>
+    <string-array name="picture_shape_names">
+        <item>Taller in portrait, true shape in landscape</item>
+        <item>True shape (the BBC\'s proportions)</item>
+        <item>Stretch to fill the space</item>
+    </string-array>
+    <string-array name="picture_shape_values">
+        <item>portrait</item>
+        <item>true</item>
+        <item>stretch</item>
+    </string-array>
 </resources>

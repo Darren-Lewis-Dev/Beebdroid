@@ -8,11 +8,13 @@
             app:title="@string/settings_trim_borders"
             app:summary="@string/settings_trim_borders_summary"
             app:iconSpaceReserved="false" />
-        <SwitchPreferenceCompat
-            app:key="KeepShape"
-            app:defaultValue="true"
-            app:title="@string/settings_keep_shape"
-            app:summary="@string/settings_keep_shape_summary"
+        <ListPreference
+            app:key="PictureShape"
+            app:defaultValue="portrait"
+            app:entries="@array/picture_shape_names"
+            app:entryValues="@array/picture_shape_values"
+            app:title="@string/settings_picture_shape"
+            app:useSimpleSummaryProvider="true"
             app:iconSpaceReserved="false" />
         <SwitchPreferenceCompat
             app:key="CrtEffect"

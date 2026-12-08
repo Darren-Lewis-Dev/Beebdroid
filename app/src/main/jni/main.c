@@ -815,6 +815,12 @@ void blit_to_screen(int source_x, int source_y, int width, int height)
 		/* Keep the BBC's proportions: 640 pixels by 256 lines fill a 4:3
 		 * screen, so width/height = (w/640*4) / (h/256*3) = w / (1.875 h) */
 		float aspect = (float)width / (1.875f * (float)height);
+		/* "Taller in portrait": allow up to 1.6x vertical stretch on a tall
+		 * screen, about what the original Beebdroid showed, so wide games
+		 * aren't tiny. Still never more than the space available. */
+		if ((display_flags & 8) && vh > vw) {
+			aspect /= 1.6f;
+		}
 		if ((float)vw / (float)vh > aspect) {
 			vw = (int)(vh * aspect + 0.5f);
 			vx = (beebview_width - vw) / 2;            /* centred left-right */

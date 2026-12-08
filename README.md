@@ -101,6 +101,9 @@ In **⋮ → Settings**:
 
 ## Fast-forward and rewind
 
+The toolbar also has shortcuts to **switch between the keyboard and game
+controls**, and to **type a command** (**Tt**).
+
 - **Hold ⏩** (in the toolbar, or R2 on a gamepad) to run at 2×, 4× or 8×
   speed, set in Settings. Sound is off while you hold it. Handy for slow
   loading screens.
@@ -157,8 +160,12 @@ In **⋮ → Settings → Display**:
 
 - **Trim unused borders** (on by default) shows only the part of the screen
   the program draws on, so games with a short display fill the space.
-- **Keep picture shape** (on by default) shows the picture in the BBC's
-  proportions instead of stretching it to fit.
+- **Picture shape:**
+  - **Taller in portrait** (the default) keeps the BBC's true shape in
+    landscape. In portrait it lets the picture be up to 1.6× taller, about
+    as the original Beebdroid looked, so wide games aren't tiny.
+  - **True shape** always uses the BBC's proportions.
+  - **Stretch to fill** uses all the space.
 - **CRT look** (off by default) adds scanlines, a slight curve and darker
   edges, like an old TV.
 

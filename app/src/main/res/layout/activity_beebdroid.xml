@@ -40,6 +40,30 @@
             android:focusable="false"
             android:contentDescription="@string/fast_forward"
             />
+        <ImageView
+            android:id="@+id/btnInput"
+            android:layout_width="56dp"
+            android:layout_height="?attr/actionBarSize"
+            android:layout_gravity="center"
+            android:padding="12dp"
+            android:scaleType="centerInside"
+            android:background="@drawable/button_bg"
+            android:clickable="true"
+            android:focusable="false"
+            android:contentDescription="@string/button_switch_keyboard"
+            />
+        <ImageView
+            android:id="@+id/btnTypeCommand"
+            android:layout_width="56dp"
+            android:layout_height="?attr/actionBarSize"
+            android:layout_gravity="center"
+            android:scaleType="centerInside"
+            android:background="@drawable/button_bg"
+            android:src="@drawable/ic_text_fields"
+            android:clickable="true"
+            android:focusable="false"
+            android:contentDescription="@string/menu_type_command"
+            />
         <View
             android:layout_width="0dp"
             android:layout_height="1dp"
