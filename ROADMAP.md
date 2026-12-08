@@ -99,4 +99,18 @@ Ordered roughly by value against effort.
 | ~~**Game Mode and performance**~~ (done) | Smoother on throttled phones | Declare `appCategory="game"` and the Game Mode config; use the Performance Hint API (ADPF) on the emulation thread |
 | ~~**Picture-in-picture**~~ (done; no auto-enter or play/pause action yet) | Keep a demo or game visible while multitasking | `enterPictureInPictureMode` with a play/pause action |
 | **Haptics** | Better-feeling on-screen keys | `performHapticFeedback` on key presses, with a setting to turn it off |
-| **Material 3 / Compose UI** (Material 3 theme, dialogs and menus done; Compose rebuild of Load Disk not done) | A modern, accessible UI | Rebuild the disk browser, settings and dialogs, replacing FragmentTabHost and the platform dialog theme. Keep the custom keyboard views. TalkBack labels for all controls |
+| **Material 3 / Compose UI** (Material 3 theme, dialogs, menus and a Settings screen done; Compose rebuild of Load Disk not done) | A modern, accessible UI | Rebuild the disk browser, settings and dialogs, replacing FragmentTabHost and the platform dialog theme. Keep the custom keyboard views. TalkBack labels for all controls |
+
+## 4. From StarDot requests (December 2026)
+
+Done: fast-forward, rewind, CRT look, picture shape and border trimming,
+a command box for text adventures, saving to disc with blank discs and
+export, a Settings screen, and user-supplied sideways ROMs.
+
+Still open:
+- **Custom keys per game:** the most requested feature in 2014. Assign
+  on-screen and gamepad buttons to BBC keys, saved per game. Later, read
+  bbcmicro.co.uk's per-game `KEY.x=y` mappings.
+- **Retro handhelds and launchers:** Daijishō and ES-DE setups, and
+  letting the launcher choose the machine (SuperBadger99 and Stainy in the
+  "Please could someone build a new beebdroid" thread).

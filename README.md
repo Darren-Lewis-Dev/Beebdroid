@@ -72,19 +72,63 @@ Bluetooth and USB gamepads work without setup:
 - **A, L1, R1:** also joystick fire.
 - **START:** SPACE.
 - **SELECT:** ESCAPE.
+- **R2 / L2 (hold):** fast-forward / rewind.
 
 ## Keyboard and mouse
 
 Under **⋮ → Keyboard and mouse…**:
 
+- **Type a command…** opens a box using your phone's own keyboard (with
+  predictions and voice typing). The line is typed into the BBC followed by
+  RETURN, which is handy for text adventures.
+- **Paste text** types the clipboard into the BBC.
+- **Switch keyboard** swaps between the BBC keyboard and the game controls.
+
+Typed and pasted text keeps its capitals and small letters. On the Model B
+and B+, which ignore SHIFT for letters while CAPS LOCK is on, Beebdroid turns
+CAPS LOCK off while typing lower case and back on afterwards.
+
+In **⋮ → Settings**:
+
 - **PC-style letters:** letters type what's printed on your keyboard
   (`a` is lower case, `A` is upper case), whatever the BBC's CAPS LOCK is
-  set to. When this is off, letters behave as on a real BBC: SHIFT+letter
-  gives lower case while CAPS LOCK is on.
+  set to. When this is off, letters behave as on a real BBC.
 - **Mouse as joystick:** the mouse pointer's position over the BBC screen
   is joystick 1 (`ADVAL 1`, `ADVAL 2`) and the left button is fire. The
   toolbar and keyboard still work with the mouse.
-- **Paste text** types the clipboard into the BBC.
+
+## Fast-forward and rewind
+
+- **Hold ⏩** (in the toolbar, or R2 on a gamepad) to run at 2×, 4× or 8×
+  speed, set in Settings. Sound is off while you hold it. Handy for slow
+  loading screens.
+- **Hold ⏪** (or L2) to go back in time, one second per step, up to 10
+  seconds. Let go to carry on from there. It can be turned off in Settings,
+  which also frees about 4 MB of memory.
+
+## Display
+
+In **⋮ → Settings → Display**:
+
+- **Trim unused borders** (on by default) shows only the part of the screen
+  the program draws on, so games with a short display fill the space.
+- **Keep picture shape** (on by default) shows the picture in the BBC's
+  proportions instead of stretching it to fit.
+- **CRT look** (off by default) adds scanlines, a slight curve and darker
+  edges, like an old TV.
+
+## Saving to disc
+
+Programs can save to the disc in the drive, as on a real BBC (`SAVE`,
+`*SAVE`, games saving high scores and so on). Changes are written back to
+the disc image a couple of seconds later, when the app goes to the
+background, and before another disc is loaded.
+
+- **⋮ → New blank disc** creates an empty 80-track disc ("Blank disc 1",
+  2, ...), adds it to your Local disks and puts it in the drive.
+- **⋮ → Share… → Save disk to device…** saves a copy of the disc anywhere
+  you choose, for example Downloads or a cloud drive. **Share disk** sends
+  it to another app.
 
 ## Sharing, shortcuts and backup
 

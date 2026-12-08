@@ -363,6 +363,54 @@ Commits `2b48de2` to `fd9b3a7`.
   - A text file is refused; Remove works.
   - Master bank 4 (sideways RAM): `*ROMS` lists it.
 
+### Settings, display, speed and saving to disc
+
+- **Settings screen** with Display, Speed, and Keyboard and mouse sections.
+  The PC-style letters and mouse switches moved there from the menu.
+- **Display:**
+  - **Trim unused borders** shows the area the program draws on (smoothed
+    over half a second, with a small margin).
+  - **Keep picture shape** draws it at the BBC's 4:3 proportions instead
+    of stretching it.
+  - **CRT look** is an optional shader with scanlines, curvature and
+    vignette, falling back to the plain picture if it can't be compiled.
+- **Fast-forward** (hold the toolbar button or R2) runs at 2×, 4× or 8×,
+  presenting only every Nth frame, since presenting waits for the display.
+  **Rewind** (hold, or L2) keeps a snapshot every emulated second (the last
+  10, about 4 MB) and steps back once every 250 ms. Its history is cleared
+  when the game, tape, machine or saved state changes. Sound is muted
+  during both.
+- **Type a command…** types a line from Android's keyboard.
+- **Lower case on the Model B and B+:**
+  - With CAPS LOCK on, OS 1.20 and 2.00 ignore SHIFT for letters; jsbeeb
+    behaves the same. Typed and pasted text came out in capitals.
+  - Beebdroid now turns CAPS LOCK off while typing lower case and restores
+    it afterwards.
+  - The earlier README claim that SHIFT gives lower case with CAPS LOCK on
+    is true only on the Master.
+- **Saving to disc:**
+  - `ssd_writeback` was a TODO from 2012, so disc writes never reached the
+    image and were lost once the drive moved to another track.
+  - Tracks are now written back into a full-size in-memory image (200 KB,
+    or 400 KB double-sided). The image is saved to its file about 2 seconds
+    after a change, when the app goes to the background, and before
+    another disc is inserted.
+  - Double-sided track reads are bounds-checked, since a short `.dsd`
+    could previously be read past its end.
+- **New blank disc** (an empty 80-track DFS disc) and **Share → Save disk
+  to device…**.
+- **Tested on the emulator:**
+  - Trimming and shape: Boffin and Chuckie Egg, in portrait and landscape.
+  - Fast-forward: BBC `TIME` advanced 1,278 in about 3.7 s, against 382
+    at normal speed.
+  - Rewind: `TIME` went from 4204 back to 3804.
+  - Typing: `abcDEF Hello` typed exactly on a Model B.
+  - Saving: `SAVE "TEST"` to a blank disc, the file checked on the device,
+    then `CHAIN"TEST"` after a force-stop and reload.
+  - Export to Downloads.
+  - No regressions: all three machines still boot, and Repton 3, Elite and
+    Starquake load.
+
 ## Phase 4 verification (2026-12-07)
 
 **Device:** Android Emulator 37.3.10 on Windows (WHPX). Image
