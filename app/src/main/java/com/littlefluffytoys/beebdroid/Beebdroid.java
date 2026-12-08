@@ -405,6 +405,7 @@ public class Beebdroid extends AppCompatActivity
 	private int emuFrame;
 	private int lastKeyUpFrame = Integer.MIN_VALUE / 2;
 	private final android.util.SparseIntArray keyDownFrame = new android.util.SparseIntArray();
+	private final android.util.SparseIntArray keyUpFrame = new android.util.SparseIntArray();
 	private final java.util.ArrayDeque<int[]> keyFifo = new java.util.ArrayDeque<>();
 
 	private void queueKey(int scancode, int flags, int down) {
@@ -419,6 +420,13 @@ public class Beebdroid extends AppCompatActivity
 				if (lastKeyUpFrame == emuFrame) {
 					return;                      // wait for the next frame
 				}
+				// Pressing the same key again (double letters, e.g. "DOOR"):
+				// leave it up for a few frames first, or programs that scan
+				// the keyboard themselves (The Hobbit) see one long press
+				int releasedAt = keyUpFrame.get(e[0], Integer.MIN_VALUE / 2);
+				if (emuFrame - releasedAt < MIN_KEY_FRAMES) {
+					return;
+				}
 				keyDownFrame.put(e[0], emuFrame);
 				bbcKeyEvent(e[0], e[1], 1);
 			} else {
@@ -428,6 +436,7 @@ public class Beebdroid extends AppCompatActivity
 				}
 				bbcKeyEvent(e[0], e[1], 0);
 				lastKeyUpFrame = emuFrame;
+				keyUpFrame.put(e[0], emuFrame);
 			}
 			keyFifo.poll();
 		}
