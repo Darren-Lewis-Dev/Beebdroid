@@ -106,6 +106,24 @@ Under **⋮ → Keyboard and mouse…**:
   the remote, BACK opens the menu.
 - Unplugging headphones pauses the game. **⋮ → Pause** does the same.
 
+## Adding sideways ROMs
+
+You can add your own sideways ROMs, such as Wordwise, View or utility ROMs,
+as if plugging a chip into a spare socket:
+
+1. Choose **⋮ → Sideways ROMs…**. It lists the banks not used by the
+   machine's built-in ROMs. On the Model B + 64K, B+ 128K and Master,
+   sideways RAM banks are marked as such.
+2. Tap a bank and pick an 8K or 16K ROM image (`.rom`, `.bin`...).
+   Beebdroid checks it is a real sideways ROM, loads it and restarts the BBC
+   (CTRL+BREAK), so `*HELP` lists it.
+3. Tap a loaded bank to replace or remove its ROM.
+
+Each machine keeps its own set, and they are reloaded every time you start
+the app or switch machine. Beebdroid doesn't include or download any extra
+ROMs; [The BBC Micro ROM Library](https://tobylobster.github.io/rom_library/)
+is a good place to find them. Only use ROMs you have the right to use.
+
 ## Opening disk images
 
 Beebdroid accepts `.ssd` (single-sided) and `.dsd` (double-sided) DFS disk

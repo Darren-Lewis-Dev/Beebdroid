@@ -89,6 +89,9 @@ public class Beebdroid extends AppCompatActivity
 	Handler handler = new Handler(Looper.getMainLooper());
 	EmulatorState state;
 	private ActivityResultLauncher<Intent> loadDiskLauncher;
+	private ActivityResultLauncher<String[]> romPicker;
+	/** Machine and bank the ROM being picked is for. */
+	private int pendingRomMachine = -1, pendingRomBank = -1;
 	private OnBackPressedCallback backCallback;
 	BeebView beebView;
 	Keyboard keyboard;
@@ -528,6 +531,8 @@ public class Beebdroid extends AppCompatActivity
 
 		// Emulator state survives configuration changes in a ViewModel
 		state = new ViewModelProvider(this).get(EmulatorState.class);
+		romPicker = registerForActivityResult(
+				new ActivityResultContracts.OpenDocument(), this::onRomPicked);
 		loadDiskLauncher = registerForActivityResult(
 				new ActivityResultContracts.StartActivityForResult(),
 				(ActivityResult result) -> onLoadDiskResult(result.getResultCode(), result.getData()));
@@ -560,6 +565,7 @@ public class Beebdroid extends AppCompatActivity
 			model = new Model();
 			Model.ModelInfo machine = Model.forIndex(UserPrefs.getMachine(this));
 			model.loadRoms(this, machine);
+			SidewaysRoms.applyAll(this, model, UserPrefs.getMachine(this));
 			bbcInit(model.mem, model.roms, audiobuff, 1);
 			if (machine.machine == Model.MACHINE_MASTER) {
 				bbcSetCmos(Model.loadCmos(this));
@@ -1522,6 +1528,8 @@ public class Beebdroid extends AppCompatActivity
 				Sharing.addToHomeScreen(this, diskInfo);
 			} else if (id == R.id.menu_machine) {
 				chooseMachine();
+			} else if (id == R.id.menu_sideways_roms) {
+				chooseSidewaysRomBank();
 			} else if (id == R.id.menu_mouse_joystick) {
 				setMouseJoystick(!mouseJoystick);
 			} else if (id == R.id.menu_pc_letters) {
@@ -1557,11 +1565,109 @@ public class Beebdroid extends AppCompatActivity
 				.show();
 	}
 
+	// ---- Sideways ROMs -----------------------------------------------------
+
+	/** "Sideways ROMs" menu item: pick a spare bank to load a ROM into. */
+	private void chooseSidewaysRomBank() {
+		final int machineIndex = Math.min(UserPrefs.getMachine(this), Model.SupportedModels.length - 1);
+		final Model.ModelInfo info = Model.forIndex(machineIndex);
+		final List<Integer> banks = new ArrayList<>();
+		final List<String> labels = new ArrayList<>();
+		for (int bank = 15; bank >= 0; bank--) {
+			if (SidewaysRoms.isBuiltIn(info, bank)) {
+				continue;
+			}
+			String title = SidewaysRoms.titleOf(this, machineIndex, bank);
+			String empty = SidewaysRoms.isSidewaysRam(info, bank)
+					? getString(R.string.rom_bank_empty_ram) : getString(R.string.rom_bank_empty);
+			banks.add(bank);
+			labels.add(getString(R.string.rom_bank_label, bank, title != null ? title : empty));
+		}
+		new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+				.setTitle(getString(R.string.rom_dialog_title, info.getName()))
+				.setItems(labels.toArray(new String[0]), (d, which) -> onRomBankChosen(machineIndex, banks.get(which)))
+				.setNegativeButton(R.string.close, null)
+				.show();
+	}
+
+	private void onRomBankChosen(int machineIndex, int bank) {
+		String title = SidewaysRoms.titleOf(this, machineIndex, bank);
+		if (title == null) {
+			pickRom(machineIndex, bank);
+			return;
+		}
+		new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+				.setTitle(getString(R.string.rom_bank_label, bank, title))
+				.setItems(new String[] {getString(R.string.rom_replace), getString(R.string.rom_remove)}, (d, which) -> {
+					if (which == 0) {
+						pickRom(machineIndex, bank);
+					} else {
+						SidewaysRoms.remove(this, machineIndex, bank);
+						onEmu(() -> SidewaysRoms.putInBank(model, bank, null));
+						pressBreak(true, false);
+						Toast.makeText(this, getString(R.string.rom_removed, title, bank), Toast.LENGTH_LONG).show();
+					}
+				})
+				.show();
+	}
+
+	private void pickRom(int machineIndex, int bank) {
+		pendingRomMachine = machineIndex;
+		pendingRomBank = bank;
+		romPicker.launch(new String[] {"*/*"});
+	}
+
+	/** A ROM file was chosen: check it, keep a copy, load it and restart the BBC. */
+	private void onRomPicked(android.net.Uri uri) {
+		final int machineIndex = pendingRomMachine, bank = pendingRomBank;
+		pendingRomMachine = pendingRomBank = -1;
+		if (uri == null || bank < 0) {
+			return;
+		}
+		final android.content.Context app = getApplicationContext();
+		common.Network.EXECUTOR.execute(() -> {
+			byte[] rom;
+			try (java.io.InputStream in = app.getContentResolver().openInputStream(uri)) {
+				rom = (in != null) ? SidewaysRoms.read(in) : null;
+			} catch (IOException | SecurityException e) {
+				rom = null;
+			}
+			final byte[] image = rom;
+			final int message;
+			if (image == null) {
+				message = R.string.rom_cannot_read;
+			} else if (image.length > SidewaysRoms.BANK_SIZE) {
+				message = R.string.rom_too_big;
+			} else if (!SidewaysRoms.looksLikeRom(image)) {
+				message = R.string.rom_not_a_rom;
+			} else if (!SidewaysRoms.save(app, machineIndex, bank, image)) {
+				message = R.string.rom_cannot_save;
+			} else {
+				message = 0;
+			}
+			runOnUiThread(() -> {
+				if (message != 0) {
+					Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+					return;
+				}
+				// Only load it now if that machine is still the current one
+				if (machineIndex == UserPrefs.getMachine(this)) {
+					onEmu(() -> SidewaysRoms.putInBank(model, bank, image));
+					pressBreak(true, false);
+				}
+				String title = SidewaysRoms.title(image);
+				Toast.makeText(this, getString(R.string.rom_loaded, title != null ? title : "ROM", bank),
+						Toast.LENGTH_LONG).show();
+			});
+		});
+	}
+
 	private void selectMachine(int index) {
 		final Model.ModelInfo machine = Model.forIndex(index);
 		UserPrefs.setMachine(this, index);
 		onEmu(() -> {
 			model.loadRoms(getApplicationContext(), machine);
+			SidewaysRoms.applyAll(getApplicationContext(), model, index);
 			if (machine.machine == Model.MACHINE_MASTER) {
 				bbcSetCmos(Model.loadCmos(getApplicationContext()));
 			}

@@ -345,6 +345,24 @@ Commits `2b48de2` to `fd9b3a7`.
 - A real TV or a real HDMI or cast display.
 - A physical phone or tablet.
 
+### Sideways ROMs
+
+- **⋮ → Sideways ROMs…** loads a user-supplied 8K or 16K ROM image into any
+  bank not used by the machine's built-in ROMs, like fitting a chip in a
+  spare socket or loading sideways RAM. 8K images are mirrored in the 16K
+  bank.
+- The header is checked the way the MOS does: the copyright pointer at
+  byte 7 must point at `\0(C)`. The title and version are shown in the
+  bank list.
+- ROMs are kept per machine in app storage (`files/sideways/m<machine>/`)
+  and reapplied whenever that machine's ROMs are loaded. Loading or
+  removing one does a CTRL+BREAK so the MOS rebuilds its ROM table.
+- No ROMs are bundled or downloaded.
+- **Tested** with a hand-written test ROM (no third-party ROM):
+  - Model B bank 13: `*HELP` shows it, and it survives an app restart.
+  - A text file is refused; Remove works.
+  - Master bank 4 (sideways RAM): `*ROMS` lists it.
+
 ## Phase 4 verification (2026-12-07)
 
 **Device:** Android Emulator 37.3.10 on Windows (WHPX). Image

@@ -20,6 +20,7 @@
         </menu>
     </item>
     <item android:id="@+id/menu_machine" android:title="@string/menu_machine" />
+    <item android:id="@+id/menu_sideways_roms" android:title="@string/menu_sideways_roms" />
     <item android:id="@+id/menu_ctrl_break" android:title="@string/menu_ctrl_break" />
     <item android:id="@+id/menu_about" android:title="@string/button_about" />
 </menu>

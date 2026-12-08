@@ -54,4 +54,17 @@
     <string name="saved_create_new">Create new</string>
     <string name="saved_overwrite">Overwrite</string>
     <string name="saved_restore">Restore</string>
+    <string name="menu_sideways_roms">Sideways ROMs…</string>
+    <string name="rom_dialog_title">Sideways ROMs: %1$s</string>
+    <string name="rom_bank_label">Bank %1$d: %2$s</string>
+    <string name="rom_bank_empty">empty</string>
+    <string name="rom_bank_empty_ram">empty (sideways RAM)</string>
+    <string name="rom_replace">Replace with another ROM…</string>
+    <string name="rom_remove">Remove</string>
+    <string name="rom_loaded">%1$s loaded into bank %2$d. The BBC has been reset.</string>
+    <string name="rom_removed">%1$s removed from bank %2$d. The BBC has been reset.</string>
+    <string name="rom_cannot_read">Couldn\'t read that file</string>
+    <string name="rom_too_big">That file is bigger than 16K. Only single 8K or 16K ROM images can be loaded.</string>
+    <string name="rom_not_a_rom">That doesn\'t look like a BBC sideways ROM image</string>
+    <string name="rom_cannot_save">Couldn\'t save the ROM</string>
 </resources>
