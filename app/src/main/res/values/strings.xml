@@ -97,4 +97,10 @@
     <string name="type_command_send">Type it</string>
     <string name="rewind">Rewind (hold)</string>
     <string name="fast_forward">Fast-forward (hold)</string>
+    <string name="menu_blank_disc">New blank disc</string>
+    <string name="menu_export_disk">Save disk to device…</string>
+    <string name="blank_disc_made">%1$s is in the drive. Programs can now SAVE to it.</string>
+    <string name="blank_disc_failed">Couldn\'t create a blank disc</string>
+    <string name="disk_exported">Disk saved</string>
+    <string name="disk_export_failed">Couldn\'t save the disk there</string>
 </resources>

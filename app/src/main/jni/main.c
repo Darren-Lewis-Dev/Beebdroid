@@ -90,6 +90,15 @@ JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcBreak(JN
 }
 
 
+extern int ssd_changed[2];
+
+/* 1 if the disc in drive 0 has been written to since the last call. */
+JNIEXPORT jint JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcTakeDiscChanged(JNIEnv * env, jobject  obj) {
+	int changed = ssd_changed[0];
+	ssd_changed[0] = 0;
+	return changed;
+}
+
 /* Insert a UEF tape image (path to a file in app storage). */
 JNIEXPORT jboolean JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcLoadTape(JNIEnv * env, jobject  obj, jstring jpath) {
 	const char* path = (*env)->GetStringUTFChars(env, jpath, 0);

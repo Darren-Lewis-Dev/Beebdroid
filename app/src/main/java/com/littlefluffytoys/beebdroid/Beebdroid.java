@@ -90,6 +90,7 @@ public class Beebdroid extends AppCompatActivity
 	EmulatorState state;
 	private ActivityResultLauncher<Intent> loadDiskLauncher;
 	private ActivityResultLauncher<String[]> romPicker;
+	private ActivityResultLauncher<String> diskExporter;
 	/** Machine and bank the ROM being picked is for. */
 	private int pendingRomMachine = -1, pendingRomBank = -1;
 	private OnBackPressedCallback backCallback;
@@ -133,6 +134,8 @@ public class Beebdroid extends AppCompatActivity
 	public native void bbcSetCmos(byte[] data);
 	public native void bbcGetCmos(byte[] data);
 	public native int bbcPeek(int addr);
+	/** 1 if the disc has been written to since the last call. */
+	public native int bbcTakeDiscChanged();
 	/** Display options: 1 = trim unused borders, 2 = keep picture shape, 4 = CRT look. */
 	public native void bbcSetDisplay(int flags);
 
@@ -141,6 +144,9 @@ public class Beebdroid extends AppCompatActivity
 	/** Called on the emulator thread after each 1/50s frame. */
 	void onFrame(final int trigger) {
 		emuFrame++;
+		if (emuFrame % 100 == 0) {
+			saveDiscIfChanged();         // about every 2 seconds
+		}
 		if (emuFrame % REWIND_EVERY_FRAMES == 0 && emu != null
 				&& emu.isRewindEnabled() && !emu.isRewinding()) {
 			recordRewind();
@@ -699,6 +705,8 @@ public class Beebdroid extends AppCompatActivity
 		state = new ViewModelProvider(this).get(EmulatorState.class);
 		romPicker = registerForActivityResult(
 				new ActivityResultContracts.OpenDocument(), this::onRomPicked);
+		diskExporter = registerForActivityResult(
+				new ActivityResultContracts.CreateDocument("application/octet-stream"), this::onDiskExportChosen);
 		loadDiskLauncher = registerForActivityResult(
 				new ActivityResultContracts.StartActivityForResult(),
 				(ActivityResult result) -> onLoadDiskResult(result.getResultCode(), result.getData()));
@@ -846,13 +854,12 @@ public class Beebdroid extends AppCompatActivity
 		if (action.equals("com.littlefluffytoys.beebdroid.OPEN_DISK")) {
 			byte[] diskBytes = intent.getByteArrayExtra("disk_image");
 			if (diskBytes != null && diskBytes.length <= DiskImporter.MAX_DISK_BYTES) {
-				final ByteBuffer img = ByteBuffer.allocateDirect(diskBytes.length);
+				final ByteBuffer img = ByteBuffer.allocateDirect(Math.max(diskBytes.length, FULL_SSD_BYTES));
 				img.put(diskBytes);
-				diskImage = img;
+				img.position(0);
 				onEmu(() -> {
 					bbcBreak(0);
-					clearRewind();
-					bbcLoadDisc(img, 1, 0);
+					insertDisc(img, null, 0, 1, 0);   // no file: changes aren't kept
 				});
 			}
 			return;
@@ -1122,6 +1129,7 @@ public class Beebdroid extends AppCompatActivity
 	public void onStop() {
 		super.onStop();
 		visible = false;
+		onEmu(this::saveDiscIfChanged);
 		emu.setSpeed(1);
 		emu.setRewinding(false);
 		updatePaused();
@@ -1314,6 +1322,77 @@ public class Beebdroid extends AppCompatActivity
 
 	ByteBuffer diskImage;
 
+	// ---- Saving discs --------------------------------------------------------
+	// The BBC writes into the in-memory disc image; it is saved back to its
+	// file shortly after a change, when the app goes to the background and
+	// before another disc is inserted. diskImage and diskFile are only
+	// changed on the emulator thread (in insertDisc), so they always match.
+
+	/** 80 tracks x 10 sectors x 256 bytes, per side. */
+	static final int FULL_SSD_BYTES = 80 * 10 * 256;
+	static final int FULL_DSD_BYTES = 2 * FULL_SSD_BYTES;
+	private File diskFile;
+	private long diskFileLength;
+
+	/** Emulator thread: save the old disc if changed, then insert a new one. */
+	private void insertDisc(ByteBuffer img, File file, long originalLength, int autoboot, int doubleSided) {
+		saveDiscIfChanged();
+		clearRewind();
+		diskImage = img;   // keep a reference: the native code uses this buffer
+		diskFile = file;
+		diskFileLength = originalLength;
+		bbcLoadDisc(img, autoboot, doubleSided);
+		bbcTakeDiscChanged();
+	}
+
+	/** Emulator thread: if the BBC wrote to the disc, save it (on a worker thread). */
+	void saveDiscIfChanged() {
+		if (bbcTakeDiscChanged() == 0 || diskImage == null || diskFile == null) {
+			return;
+		}
+		final byte[] data = discBytes(diskImage, diskFileLength);
+		final File file = diskFile;
+		common.Network.EXECUTOR.execute(() -> writeDisc(file, data));
+	}
+
+	/** The image, trimmed of unused zero sectors at the end but never shorter than it was. */
+	private static byte[] discBytes(ByteBuffer img, long minLength) {
+		ByteBuffer b = img.duplicate();
+		b.position(0);
+		byte[] all = new byte[b.capacity()];
+		b.get(all);
+		int end = all.length;
+		while (end > minLength && end >= 256 && isZero(all, end - 256, end)) {
+			end -= 256;
+		}
+		return java.util.Arrays.copyOf(all, (int) Math.max(end, Math.min(minLength, all.length)));
+	}
+
+	private static boolean isZero(byte[] a, int from, int to) {
+		for (int i = from; i < to; i++) {
+			if (a[i] != 0) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	@androidx.annotation.WorkerThread
+	private static void writeDisc(File file, byte[] data) {
+		File tmp = new File(file.getPath() + ".saving");
+		try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
+			out.write(data);
+		} catch (IOException e) {
+			Log.e(TAG, "Cannot save disc " + file, e);
+			tmp.delete();
+			return;
+		}
+		if (!tmp.renameTo(file)) {
+			Log.e(TAG, "Cannot replace disc " + file);
+			tmp.delete();
+		}
+	}
+
 	private void onLoadDiskResult(int resultCode, Intent data) {
 		int index = -1;
 		if (data != null) {
@@ -1382,15 +1461,16 @@ public class Beebdroid extends AppCompatActivity
 			return;
 		}
 
-		final ByteBuffer img = loadFile(diskInfo.getFile());
+		final int doubleSided = DiskImporter.isDoubleSided(diskInfo.key) ? 1 : 0;
+		final File file = diskInfo.getFile();
+		// Full-size buffer, so programs can save to the disc even when the
+		// image file is shorter than a whole disc
+		final ByteBuffer img = loadFile(file, doubleSided != 0 ? FULL_DSD_BYTES : FULL_SSD_BYTES);
 		if (img == null) {
 			Toast.makeText(this, "Could not read disk image", Toast.LENGTH_SHORT).show();
 			return;
 		}
-
-
-		diskImage = img;   // keep a reference: the native code uses this buffer
-		final int doubleSided = DiskImporter.isDoubleSided(diskInfo.key) ? 1 : 0;
+		final long originalLength = file.length();
 
 		// Load the disc and do the disc-start stuff
 		if (!TextUtils.isEmpty(diskInfo.bootCmd)) {
@@ -1399,8 +1479,7 @@ public class Beebdroid extends AppCompatActivity
 				if (reset) {
 					bbcBreak(0);
 				}
-				clearRewind();
-				bbcLoadDisc(img, 0, doubleSided);
+				insertDisc(img, file, originalLength, 0, doubleSided);
 			});
 			// Give the OS time to reset before typing the boot command
 			final String cmd = diskInfo.bootCmd;
@@ -1408,10 +1487,7 @@ public class Beebdroid extends AppCompatActivity
 		}
 		else {
 			final int autoboot = bootIt ? 1 : 0;
-			onEmu(() -> {
-				clearRewind();
-				bbcLoadDisc(img, autoboot, doubleSided);
-			});
+			onEmu(() -> insertDisc(img, file, originalLength, autoboot, doubleSided));
 		}
 
 		// Set the right controller for the disk
@@ -1587,14 +1663,14 @@ public class Beebdroid extends AppCompatActivity
 		}
 	}
 
-	public ByteBuffer loadFile(File file) {
+	/** Reads a file into a direct buffer of at least minSize bytes (zero-filled). */
+	public ByteBuffer loadFile(File file, int minSize) {
 		InputStream strm;
 		ByteBuffer buff = null;
 		try {
 			strm = new FileInputStream(file);
 			int size = strm.available();
-			//Log.d("Beebdroid", "loadAsset " + assetPath + " is " + size + " bytes");
-			buff = ByteBuffer.allocateDirect(size);
+			buff = ByteBuffer.allocateDirect(Math.max(size, minSize));
 			byte[] localbuff = new byte[size];
 			strm.read(localbuff, 0, size);
 			strm.close();
@@ -1701,7 +1777,12 @@ public class Beebdroid extends AppCompatActivity
 			} else if (id == R.id.menu_share_screenshot) {
 				Sharing.shareScreenshot(this);
 			} else if (id == R.id.menu_share_disk) {
-				Sharing.shareDisk(this, diskInfo);
+				onEmuWait(() -> { saveDiscIfChanged(); return null; });
+				handler.postDelayed(() -> Sharing.shareDisk(this, diskInfo), 300);
+			} else if (id == R.id.menu_export_disk) {
+				exportDisk();
+			} else if (id == R.id.menu_blank_disc) {
+				newBlankDisc();
 			} else if (id == R.id.menu_add_shortcut) {
 				Sharing.addToHomeScreen(this, diskInfo);
 			} else if (id == R.id.menu_machine) {
@@ -1837,6 +1918,68 @@ public class Beebdroid extends AppCompatActivity
 						Toast.LENGTH_LONG).show();
 			});
 		});
+	}
+
+	// ---- Blank discs and exporting --------------------------------------------
+
+	/** "New blank disc": makes an empty disc, installs it and puts it in the drive. */
+	private void newBlankDisc() {
+		final Context app = getApplicationContext();
+		common.Network.EXECUTOR.execute(() -> {
+			DiskInfo made;
+			try {
+				made = DiskImporter.createBlankDisc(app);
+			} catch (IOException e) {
+				made = null;
+			}
+			final DiskInfo disk = made;
+			runOnUiThread(() -> {
+				if (disk == null) {
+					Toast.makeText(this, R.string.blank_disc_failed, Toast.LENGTH_LONG).show();
+					return;
+				}
+				DiskInfo registered = DiskImporter.register(disk);
+				loadDisk(registered, false);
+				Toast.makeText(this, getString(R.string.blank_disc_made, registered.title), Toast.LENGTH_LONG).show();
+			});
+		});
+	}
+
+	/** "Save disk to device": lets the user pick where to save a copy of the disc. */
+	private void exportDisk() {
+		if (diskInfo == null || diskInfo.getFile() == null || !diskInfo.getFile().isFile()
+				|| DiskImporter.isTape(diskInfo.key)) {
+			Toast.makeText(this, R.string.no_disk_loaded, Toast.LENGTH_SHORT).show();
+			return;
+		}
+		onEmuWait(() -> { saveDiscIfChanged(); return null; });
+		diskExporter.launch(diskInfo.getFile().getName());
+	}
+
+	private void onDiskExportChosen(android.net.Uri uri) {
+		if (uri == null || diskInfo == null) {
+			return;
+		}
+		final File source = diskInfo.getFile();
+		final Context app = getApplicationContext();
+		// Give the background save (if any) a moment to finish, then copy
+		handler.postDelayed(() -> common.Network.EXECUTOR.execute(() -> {
+			boolean ok;
+			try (java.io.InputStream in = new java.io.FileInputStream(source);
+			     java.io.OutputStream out = app.getContentResolver().openOutputStream(uri, "wt")) {
+				byte[] buf = new byte[8192];
+				int n;
+				while ((n = in.read(buf)) > 0) {
+					out.write(buf, 0, n);
+				}
+				ok = true;
+			} catch (IOException | NullPointerException | SecurityException e) {
+				ok = false;
+			}
+			final boolean saved = ok;
+			runOnUiThread(() -> Toast.makeText(this, saved ? R.string.disk_exported : R.string.disk_export_failed,
+					Toast.LENGTH_SHORT).show());
+		}), 300);
 	}
 
 	private void selectMachine(int index) {

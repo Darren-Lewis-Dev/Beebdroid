@@ -109,6 +109,32 @@ public final class DiskImporter {
 		return (existing != null) ? existing : InstalledDisks.add(disk);
 	}
 
+	/**
+	 * Creates an empty 80-track DFS disc ("Blank disc 1.ssd", 2, ...) in the
+	 * local disks folder. Not yet registered in the installed list.
+	 */
+	public static DiskInfo createBlankDisc(Context context) throws IOException {
+		File dir = localDir(context);
+		int n = 1;
+		while (new File(dir, safeName("Blank disc " + n + ".ssd")).exists()) {
+			n++;
+		}
+		String name = "Blank disc " + n + ".ssd";
+		byte[] img = new byte[Beebdroid.FULL_SSD_BYTES];
+		byte[] title = "BLANK".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+		System.arraycopy(title, 0, img, 0, title.length);   // title (first 8 chars)
+		int sectors = 80 * 10;
+		img[256 + 4] = 0;                                    // write cycle
+		img[256 + 5] = 0;                                    // no files
+		img[256 + 6] = (byte) ((sectors >> 8) & 3);          // boot option 0, sectors high bits
+		img[256 + 7] = (byte) (sectors & 0xFF);              // sectors low byte
+		File tmp = tempFile(context);
+		try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
+			out.write(img);
+		}
+		return importFile(context, tmp, name);
+	}
+
 	/** True for UEF cassette images. */
 	public static boolean isTape(String key) {
 		return key != null && key.toLowerCase(Locale.ROOT).endsWith(".uef");

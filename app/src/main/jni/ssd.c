@@ -86,17 +86,24 @@ void ssd_seek(int drive, int track)
         ssdtrackc[drive]=track;
         if (dsd[drive])
         {
-        	ssdf[drive].pos = track*20*256; //fseek(ssdf[drive],track*20*256,SEEK_SET);
-            memcpy(trackinfo[drive][0], ssdf[drive].img+ssdf[drive].pos, 10*256);    //fread(trackinfo[drive][0],10*256,1,ssdf[drive]);
-            ssdf[drive].pos += 10*256;
-            memcpy(trackinfo[drive][1], ssdf[drive].img+ssdf[drive].pos, 10*256);    //fread(trackinfo[drive][1],10*256,1,ssdf[drive]);
-            ssdf[drive].pos += 10*256;
+        	/* Bounds-checked: a short .dsd image must not be read past its end */
+        	ssdf[drive].pos = track*20*256;
+        	for (int side = 0; side < 2; side++) {
+        		int cb = ssdf[drive].cb - ssdf[drive].pos;
+        		if (cb < 0) cb = 0;
+        		if (cb > 10*256) cb = 10*256;
+        		memset(trackinfo[drive][side], 0, 10*256);
+        		memcpy(trackinfo[drive][side], ssdf[drive].img+ssdf[drive].pos, cb);
+        		ssdf[drive].pos += 10*256;
+        	}
         }
         else
         {
         	ssdf[drive].pos = track*10*256; //fseek(ssdf[drive],track*10*256,SEEK_SET);
         	int cb = 10*256;
         	cb = min(cb, ssdf[drive].cb-ssdf[drive].pos);
+        	if (cb < 0) cb = 0;
+        	memset(trackinfo[drive][0], 0, 10*256);
         	LOGV("cb=%d pos=%d drive.cb=%d", cb, ssdf[drive].pos, ssdf[drive].cb);
         	memcpy(trackinfo[drive][0], ssdf[drive].img+ssdf[drive].pos, cb);    //fread(trackinfo[drive][0],10*256,1,ssdf[drive]);
         	ssdf[drive].pos += cb;
@@ -105,25 +112,30 @@ void ssd_seek(int drive, int track)
 
 
 
+/* Set when a sector write or format changes the disc image; the Java side
+ * takes it (bbcTakeDiscChanged) and saves the image back to its file. */
+int ssd_changed[2];
+
+/* Copies the track buffer back into the in-memory disc image. The image
+ * buffer is allocated at full disc size by the Java side, so short images
+ * can grow; tracks that don't fit are dropped rather than overrun. */
 void ssd_writeback(int drive, int track)
 {
-    LOGI("ssd_writeback NYI");
-	/*
-	 * TODO
-
-        if (!ssdf[drive]) return;
+        if (!ssdf[drive].img || track < 0) return;
         if (dsd[drive])
         {
-                fseek(ssdf[drive],track*20*256,SEEK_SET);
-                fwrite(trackinfo[drive][0],10*256,1,ssdf[drive]);
-                fwrite(trackinfo[drive][1],10*256,1,ssdf[drive]);
+                int pos = track * 20 * 256;
+                if (pos + 20 * 256 > ssdf[drive].cb) return;
+                memcpy(ssdf[drive].img + pos, trackinfo[drive][0], 10 * 256);
+                memcpy(ssdf[drive].img + pos + 10 * 256, trackinfo[drive][1], 10 * 256);
         }
         else
         {
-                fseek(ssdf[drive],track*10*256,SEEK_SET);
-                fwrite(trackinfo[drive][0],10*256,1,ssdf[drive]);
+                int pos = track * 10 * 256;
+                if (pos + 10 * 256 > ssdf[drive].cb) return;
+                memcpy(ssdf[drive].img + pos, trackinfo[drive][0], 10 * 256);
         }
-     */
+        ssd_changed[drive] = 1;
 }
 
 void ssd_readsector(int drive, int sector, int track, int side, int density)

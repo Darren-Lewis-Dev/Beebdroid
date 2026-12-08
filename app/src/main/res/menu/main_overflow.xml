@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@+id/menu_load_disk" android:title="@string/menu_load_disk" />
+    <item android:id="@+id/menu_blank_disc" android:title="@string/menu_blank_disc" />
     <item android:id="@+id/menu_save_state" android:title="@string/menu_save_state" />
     <item android:id="@+id/menu_pause" android:title="@string/menu_pause" />
     <item android:id="@+id/menu_pip" android:title="@string/menu_pip" />
@@ -8,6 +9,7 @@
         <menu>
             <item android:id="@+id/menu_share_screenshot" android:title="@string/menu_share_screenshot" />
             <item android:id="@+id/menu_share_disk" android:title="@string/menu_share_disk" />
+            <item android:id="@+id/menu_export_disk" android:title="@string/menu_export_disk" />
             <item android:id="@+id/menu_add_shortcut" android:title="@string/menu_add_shortcut" />
         </menu>
     </item>
