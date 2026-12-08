@@ -199,6 +199,9 @@ The link sends plain bytes over TCP port 6502, so a PC can join too, for
 example with `nc <address> 6502`. On Android 17 and later, Beebdroid asks
 for permission to use the local network the first time.
 
+To try it, [Trails](games/trails) is a two-player game for the link:
+open `games/trails/trails.ssd` on both devices.
+
 ## Sharing, shortcuts and backup
 
 - **⋮ → Share…** shares a screenshot or the loaded disk image, or adds the

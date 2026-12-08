@@ -472,6 +472,23 @@ Commits `2b48de2` to `fd9b3a7`.
   - Not tried between two real devices, so finding a host on Wi-Fi is
     untested.
 
+### Trails: a two-player game for the serial link (`games/trails`)
+
+- An original light-trail duel in BBC BASIC, for one keyboard or two BBCs
+  joined by RS423. The two machines run in lockstep, swapping one byte a
+  tick, so both screens stay identical.
+- `build.mjs` tokenises the program with jsbeeb's tokeniser and writes a
+  bootable `.ssd`; `test-link.mjs` joins two jsbeeb BBCs by a virtual cable
+  and plays a match.
+- **Tested:**
+  - Eight jsbeeb link matches with random steering: both machines agreed
+    on every round, and their screens matched byte for byte.
+  - ESCAPE on one side shows "The other player left the game" on the
+    other. One-keyboard mode works.
+  - On Beebdroid (Android 17 emulator), RED played a full match over the
+    serial link against a small PC program playing CYAN.
+  - About 900 bytes stay free in MODE 2 during a match.
+
 ## Phase 4 verification (2026-12-07)
 
 **Device:** Android Emulator 37.3.10 on Windows (WHPX). Image
