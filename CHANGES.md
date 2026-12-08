@@ -393,4 +393,7 @@ another app.
   densities and accessibility hints on the custom keyboard views.
 - The repo mixes CRLF and LF line endings. Edited files keep their original
   style.
+- Catalogue check (all 51 games, Model B): every game loads. The Hobbit
+  enters a garbage second command after "LOOK."; jsbeeb does exactly the
+  same with this disc image, so it is the image, not the emulator.
 - The bundled ROMs are Acorn copyright; see the README.
