@@ -138,6 +138,10 @@ public class Beebdroid extends AppCompatActivity
 	public native int bbcTakeDiscChanged();
 	/** Display options: 1 = trim borders, 2 = keep shape, 4 = CRT look, 8 = taller in portrait. */
 	public native void bbcSetDisplay(int flags);
+	/** RS423 serial link (see SerialLink): emulator thread only. */
+	public native void bbcSerialConnect(int connected);
+	public native int bbcSerialTake(byte[] out);
+	public native int bbcSerialGive(byte[] in, int length);
 
 	long time_fps;
 
@@ -157,6 +161,7 @@ public class Beebdroid extends AppCompatActivity
 		if (!keyFifo.isEmpty()) {
 			processKeyFifo();
 		}
+		serialLink.pump(this);
 		if (trigger != last_trigger) {
 			last_trigger = trigger;
 			handler.post(() -> {
@@ -789,6 +794,8 @@ public class Beebdroid extends AppCompatActivity
 		screenHolder = beebView.getHolder();
 		screenHolder.addCallback(emu);
 		externalDisplay = new ExternalDisplay(this);
+		serialLink = SerialLink.get(this);
+		serialLink.setListener(this::onSerialLinkChanged);
 		emu.start();
 		setUpSpeedButtons();
 
@@ -1231,6 +1238,10 @@ public class Beebdroid extends AppCompatActivity
 	protected void onDestroy() {
 		screenHolder.removeCallback(emu);
 		emu.shutdown();
+		serialLink.setListener(null);
+		if (isFinishing()) {
+			serialLink.close();
+		}
 		super.onDestroy();
 	}
 
@@ -1868,6 +1879,8 @@ public class Beebdroid extends AppCompatActivity
 				chooseMachine();
 			} else if (id == R.id.menu_sideways_roms) {
 				chooseSidewaysRomBank();
+			} else if (id == R.id.menu_serial_link) {
+				showSerialLink();
 			} else if (id == R.id.menu_settings) {
 				startActivity(new Intent(this, SettingsActivity.class));
 			} else if (id == R.id.menu_game_controls) {
@@ -1907,6 +1920,165 @@ public class Beebdroid extends AppCompatActivity
 	// ---- Sideways ROMs -----------------------------------------------------
 
 	/** "Sideways ROMs" menu item: pick a spare bank to load a ROM into. */
+	// ---- Serial link (RS423 over Wi-Fi) -----------------------------------------
+
+	private static final int REQUEST_LOCAL_NETWORK = 6502;
+	private static final String ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK";
+
+	SerialLink serialLink;
+	private DialogInterface serialDialog;
+
+	/** "Serial link" menu item: host, join, or show the current link. */
+	private void showSerialLink() {
+		// Android 17 asks the user before an app can reach the local network.
+		if (Build.VERSION.SDK_INT >= 37
+				&& checkSelfPermission(ACCESS_LOCAL_NETWORK) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+			requestPermissions(new String[] {ACCESS_LOCAL_NETWORK}, REQUEST_LOCAL_NETWORK);
+			return;
+		}
+		dismissSerialDialog();
+		com.google.android.material.dialog.MaterialAlertDialogBuilder b =
+				new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+				.setTitle(R.string.menu_serial_link);
+		switch (serialLink.getState()) {
+		case SerialLink.HOSTING:
+			b.setMessage(getString(R.string.serial_hosting, hostAddressText()))
+					.setNegativeButton(R.string.serial_stop, (d, w) -> serialLink.close())
+					.setPositiveButton(R.string.serial_close_dialog, null);
+			break;
+		case SerialLink.CONNECTING:
+			b.setMessage(getString(R.string.serial_connecting, serialLink.getPeer()))
+					.setNegativeButton(R.string.serial_stop, (d, w) -> serialLink.close())
+					.setPositiveButton(R.string.serial_close_dialog, null);
+			break;
+		case SerialLink.CONNECTED:
+			b.setMessage(getString(R.string.serial_connected_info, serialLink.getPeer()))
+					.setNegativeButton(R.string.serial_disconnect, (d, w) -> serialLink.close())
+					.setPositiveButton(R.string.serial_close_dialog, null);
+			break;
+		default:
+			b.setMessage(R.string.serial_intro)
+					.setPositiveButton(R.string.serial_host, (d, w) -> {
+						serialLink.host();
+						handler.postDelayed(this::showSerialLink, 300);   // shows the address
+					})
+					.setNeutralButton(R.string.serial_join, (d, w) -> joinSerialLink())
+					.setNegativeButton(android.R.string.cancel, null);
+			break;
+		}
+		serialDialog = b.show();
+	}
+
+	@Override
+	public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+		super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+		if (requestCode == REQUEST_LOCAL_NETWORK) {
+			if (grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+				showSerialLink();
+			} else {
+				Toast.makeText(this, R.string.serial_needs_permission, Toast.LENGTH_LONG).show();
+			}
+		}
+	}
+
+	private String hostAddressText() {
+		List<String> addresses = SerialLink.localAddresses(this);
+		String a = addresses.isEmpty() ? getString(R.string.serial_no_network) : TextUtils.join(", ", addresses);
+		int port = serialLink.getHostPort();
+		return (port == 0 || port == SerialLink.PORT) ? a : a + " (port " + port + ")";
+	}
+
+	/** Lists devices hosting on this Wi-Fi, with a way to type an address. */
+	private void joinSerialLink() {
+		dismissSerialDialog();
+		final android.widget.ArrayAdapter<SerialLink.Host> adapter =
+				new android.widget.ArrayAdapter<>(this, android.R.layout.simple_list_item_1);
+		android.widget.ListView list = new android.widget.ListView(this);
+		list.setAdapter(adapter);
+		TextView empty = new TextView(this);
+		int pad = (int) (24 * getResources().getDisplayMetrics().density);
+		empty.setPadding(pad, pad / 2, pad, pad / 2);
+		empty.setText(R.string.serial_searching);
+		android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+		frame.addView(list);
+		frame.addView(empty);
+		list.setEmptyView(empty);
+
+		final SerialLink.Discovery discovery = new SerialLink.Discovery(this, hosts -> {
+			adapter.clear();
+			adapter.addAll(hosts);
+		});
+		final androidx.appcompat.app.AlertDialog dialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+				.setTitle(R.string.serial_join_title)
+				.setView(frame)
+				.setNeutralButton(R.string.serial_enter_address, (d, w) -> enterSerialAddress())
+				.setNegativeButton(android.R.string.cancel, null)
+				.create();
+		list.setOnItemClickListener((parent, view, position, id) -> {
+			SerialLink.Host h = adapter.getItem(position);
+			dialog.dismiss();
+			if (h != null) {
+				serialLink.join(h.address, h.port);
+			}
+		});
+		dialog.setOnDismissListener(d -> discovery.stop());
+		dialog.show();
+		serialDialog = dialog;
+		discovery.start();
+	}
+
+	private void enterSerialAddress() {
+		final android.widget.EditText edit = new android.widget.EditText(this);
+		edit.setSingleLine();
+		edit.setHint(R.string.serial_address_hint);
+		edit.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+		android.widget.FrameLayout frame = new android.widget.FrameLayout(this);
+		int pad = (int) (20 * getResources().getDisplayMetrics().density);
+		frame.setPadding(pad, pad / 2, pad, 0);
+		frame.addView(edit);
+		new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+				.setTitle(R.string.serial_join_title)
+				.setMessage(R.string.serial_address_message)
+				.setView(frame)
+				.setPositiveButton(R.string.serial_join, (d, w) -> {
+					String text = edit.getText().toString().trim();
+					if (text.isEmpty()) {
+						return;
+					}
+					String host = text;
+					int port = SerialLink.PORT;
+					int colon = text.lastIndexOf(':');
+					if (colon > 0 && text.indexOf(':') == colon) {     // not an IPv6 address
+						try {
+							port = Integer.parseInt(text.substring(colon + 1));
+							host = text.substring(0, colon);
+						} catch (NumberFormatException e) {
+							// use the whole text as the host
+						}
+					}
+					serialLink.join(host, port);
+				})
+				.setNegativeButton(android.R.string.cancel, null)
+				.show();
+	}
+
+	private void dismissSerialDialog() {
+		if (serialDialog != null) {
+			serialDialog.dismiss();
+			serialDialog = null;
+		}
+	}
+
+	private void onSerialLinkChanged(int state, String message) {
+		if (state == SerialLink.CONNECTED) {
+			dismissSerialDialog();
+			Toast.makeText(this, getString(R.string.serial_connected_toast, serialLink.getPeer()), Toast.LENGTH_LONG).show();
+		} else if (state == SerialLink.IDLE && message != null) {
+			dismissSerialDialog();
+			Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+		}
+	}
+
 	private void chooseSidewaysRomBank() {
 		final int machineIndex = Math.min(UserPrefs.getMachine(this), Model.SupportedModels.length - 1);
 		final Model.ModelInfo info = Model.forIndex(machineIndex);

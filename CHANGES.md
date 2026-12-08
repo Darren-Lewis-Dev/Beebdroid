@@ -440,6 +440,38 @@ Commits `2b48de2` to `fd9b3a7`.
   - SELECT+START opened the menu.
   - Not tried inside ES-DE or Daijishō themselves, or on a handheld.
 
+### Serial link (RS423 over Wi-Fi)
+
+- **Native (`tape.c`):** the 6850 ACIA and serial ULA, previously used only
+  for tapes, now drive the RS423 port when a link is connected.
+  - Bytes the BBC sends go to an out buffer; bytes from the other end wait
+    in an in buffer until the ACIA is free.
+  - Both directions run at the baud rates set with `*FX 7`/`*FX 8`.
+  - Incoming bytes are held while the OS raises RTS (its input buffer is
+    full), so nothing is lost.
+  - With no link connected, behaviour is unchanged.
+  - JNI: `bbcSerialConnect`, `bbcSerialTake` and `bbcSerialGive`, called once
+    a frame on the emulator thread.
+- **Java (`SerialLink`):** plain TCP on port 6502, with no framing, exactly
+  the bytes that would travel along a cable.
+  - One device hosts and advertises `_beebdroid._tcp` on the local network;
+    the other picks it from a list or types its address.
+  - The link lasts for the app process, so it survives rotation.
+  - Socket threads never touch the emulator.
+- **Android 17:** declares and requests `ACCESS_LOCAL_NETWORK`, which apps
+  targeting SDK 37 need for any local-network traffic.
+- **Menu:** ⋮ → Serial link… (Host, Join, Stop, Disconnect).
+- **Tested on the emulator:**
+  - Joined a TCP server on the PC: `*FX 3,1` output arrived.
+  - With `*FX 2,1`, BASIC typed from the PC ran.
+  - A 200-line, 12 KB program sent in one burst arrived complete;
+    `TOP-PAGE` matched the expected 11294 bytes.
+  - Hosted, and a Windows client connected through `adb forward`.
+  - Closing the other end returned the link to idle.
+  - Advertising and the search start and stop cleanly.
+  - Not tried between two real devices, so finding a host on Wi-Fi is
+    untested.
+
 ## Phase 4 verification (2026-12-07)
 
 **Device:** Android Emulator 37.3.10 on Windows (WHPX). Image
@@ -483,7 +515,8 @@ another app.
   not a full Material redesign, and it is not navigable with a TV remote's
   D-pad.
 - Master ADFS hard discs, the Tube/second processors and Econet are not
-  emulated.
+  emulated. RS423 works only over the serial link; there is no modem or
+  printer emulation.
 - 47 lint warnings remain, mostly RTL (`Left`/`Right` in layouts), icon
   densities and accessibility hints on the custom keyboard views.
 - The repo mixes CRLF and LF line endings. Edited files keep their original

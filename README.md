@@ -182,6 +182,23 @@ background, and before another disc is loaded.
   you choose, for example Downloads or a cloud drive. **Share disk** sends
   it to another app.
 
+## Serial link
+
+**⋮ → Serial link…** joins the BBC's RS423 serial port to another
+Beebdroid on the same Wi-Fi, like a serial cable between two BBC Micros.
+
+1. On one device choose **Host**. It shows its address and waits.
+2. On the other choose **Join**, then pick the host from the list, or tap
+   **Enter address** and type the address the host shows.
+
+Programs then use RS423 as on a real BBC: for example `*FX 3,1` copies
+output to the other machine, and `*FX 2,1` takes input from it. The speed
+follows `*FX 7` and `*FX 8`.
+
+The link sends plain bytes over TCP port 6502, so a PC can join too, for
+example with `nc <address> 6502`. On Android 17 and later, Beebdroid asks
+for permission to use the local network the first time.
+
 ## Sharing, shortcuts and backup
 
 - **⋮ → Share…** shares a screenshot or the loaded disk image, or adds the
@@ -269,6 +286,8 @@ exits the app.
   - `6502.c`: memory-mapped I/O, undocumented opcodes, save/load
   - `video.c`, `sysvia.c`, `uservia.c`, `8271.c`, `disc.c`, `ssd.c`,
     `sound.c`, `adc.c`: hardware emulation
+  - `tape.c`: serial chip (6850 ACIA, serial ULA): UEF tapes and the
+    RS423 serial link
   - `main.c`: JNI entry points and GLES2 rendering
   - `6502asm_arm.S`, `6502asm_x86.S`: the original 32-bit assembly cores,
     kept for reference and no longer built
