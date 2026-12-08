@@ -103,6 +103,11 @@
 		</provider>
 
 		<activity
+			android:name=".SettingsActivity"
+			android:exported="false"
+			android:theme="@style/Theme.Settings" />
+
+		<activity
 			android:name=".LoadDisk"
 			android:label="Load Disk"
 			android:exported="false"

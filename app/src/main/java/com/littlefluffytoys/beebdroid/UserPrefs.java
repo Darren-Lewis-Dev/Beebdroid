@@ -37,6 +37,31 @@ public class UserPrefs {
 		prefs(context).edit().putBoolean("PcLetters", on).apply();
 	}
 
+	public static boolean getTrimBorders(Context context) {
+		return prefs(context).getBoolean("TrimBorders", true);
+	}
+
+	public static boolean getKeepShape(Context context) {
+		return prefs(context).getBoolean("KeepShape", true);
+	}
+
+	public static boolean getCrtEffect(Context context) {
+		return prefs(context).getBoolean("CrtEffect", false);
+	}
+
+	public static boolean getRewind(Context context) {
+		return prefs(context).getBoolean("Rewind", true);
+	}
+
+	/** Fast-forward multiplier (stored as a string by the Settings list). */
+	public static int getFastForwardSpeed(Context context) {
+		try {
+			return Integer.parseInt(prefs(context).getString("FastForwardSpeed", "4"));
+		} catch (NumberFormatException e) {
+			return 4;
+		}
+	}
+
 	/** Same file the old default shared preferences used. */
 	public static SharedPreferences prefs(Context context) {
 		return context.getSharedPreferences(context.getPackageName() + "_preferences", Context.MODE_PRIVATE);

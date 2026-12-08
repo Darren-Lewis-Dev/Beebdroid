@@ -740,9 +740,31 @@ JNIEXPORT jint JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcInitGl(J
 
 
 
+extern int display_flags;
+
+JNIEXPORT void JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcSetDisplay(JNIEnv * env, jobject  obj, jint flags) {
+	display_flags = flags;
+}
+
 void blit_to_screen(int source_x, int source_y, int width, int height)
 {
+	int vx = 0, vy = 0, vw = beebview_width, vh = beebview_height;
+	if ((display_flags & 2) && width > 0 && height > 0 && vw > 0 && vh > 0) {
+		/* Keep the BBC's proportions: 640 pixels by 256 lines fill a 4:3
+		 * screen, so width/height = (w/640*4) / (h/256*3) = w / (1.875 h) */
+		float aspect = (float)width / (1.875f * (float)height);
+		if ((float)vw / (float)vh > aspect) {
+			vw = (int)(vh * aspect + 0.5f);
+			vx = (beebview_width - vw) / 2;            /* centred left-right */
+		} else {
+			vh = (int)(vw / aspect + 0.5f);
+			vy = beebview_height - vh;                 /* at the top (GL y is upwards) */
+		}
+	}
 	glViewport(0, 0, beebview_width, beebview_height);
+	glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+	glClear(GL_COLOR_BUFFER_BIT);
+	glViewport(vx, vy, vw, vh);
 
     glBindTexture(GL_TEXTURE_2D, tex);
 

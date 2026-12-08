@@ -133,6 +133,8 @@ public class Beebdroid extends AppCompatActivity
 	public native void bbcSetCmos(byte[] data);
 	public native void bbcGetCmos(byte[] data);
 	public native int bbcPeek(int addr);
+	/** Display options: 1 = trim unused borders, 2 = keep picture shape, 4 = CRT look. */
+	public native void bbcSetDisplay(int flags);
 
 	long time_fps;
 
@@ -238,13 +240,57 @@ public class Beebdroid extends AppCompatActivity
 		return true;
 	}
 
-	private void setMouseJoystick(boolean on) {
-		mouseJoystick = on;
-		UserPrefs.setMouseJoystick(this, on);
-		if (!on && mouseFire) {
+	/** Fast-forward multiplier from Settings. */
+	private int fastForwardSpeed = 4;
+
+	/** Reads the Settings screen's choices (called on start and on return from Settings). */
+	private void applySettings() {
+		boolean mouse = UserPrefs.getMouseJoystick(this);
+		if (!mouse && mouseFire) {
 			mouseFire = false;
 			setJoystick(0, 0, 0, false);
 		}
+		mouseJoystick = mouse;
+		pcLetters = UserPrefs.getPcLetters(this);
+		final int display = (UserPrefs.getTrimBorders(this) ? 1 : 0)
+				| (UserPrefs.getKeepShape(this) ? 2 : 0)
+				| (UserPrefs.getCrtEffect(this) ? 4 : 0);
+		onEmu(() -> bbcSetDisplay(display));
+		fastForwardSpeed = UserPrefs.getFastForwardSpeed(this);
+		emu.setRewindEnabled(UserPrefs.getRewind(this));
+	}
+
+	/** "Type a command": types a line with the phone's own keyboard (handy for adventures). */
+	private void typeCommand() {
+		final android.widget.EditText input = new android.widget.EditText(this);
+		input.setSingleLine(true);
+		input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND);
+		input.setHint(R.string.type_command_hint);
+		android.widget.FrameLayout box = new android.widget.FrameLayout(this);
+		int pad = (int) dp(20);
+		box.setPadding(pad, (int) dp(8), pad, 0);
+		box.addView(input);
+		final androidx.appcompat.app.AlertDialog dialog = new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+				.setTitle(R.string.menu_type_command)
+				.setView(box)
+				.setPositiveButton(R.string.type_command_send, (d, w) -> sendCommand(input.getText().toString()))
+				.setNegativeButton(android.R.string.cancel, null)
+				.create();
+		input.setOnEditorActionListener((v, actionId, event) -> {
+			sendCommand(input.getText().toString());
+			dialog.dismiss();
+			return true;
+		});
+		dialog.setOnShowListener(d -> {
+			input.requestFocus();
+			dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+		});
+		dialog.show();
+	}
+
+	private void sendCommand(String text) {
+		// Typed as the user wrote it, then RETURN
+		typeText(text.replace('\n', ' ') + "\n");
 	}
 
 	/** Thread-safe wrappers used by SavedGameInfo. */
@@ -630,8 +676,6 @@ public class Beebdroid extends AppCompatActivity
 		if (isInPictureInPictureMode()) {
 			showOnlyScreen(true);   // recreated for the picture-in-picture window
 		}
-		mouseJoystick = UserPrefs.getMouseJoystick(this);
-		pcLetters = UserPrefs.getPcLetters(this);
 	}
 
 	private void toggleKeyboard() {
@@ -910,6 +954,7 @@ public class Beebdroid extends AppCompatActivity
 	public void onStart() {
 		super.onStart();
 		visible = true;
+		applySettings();
 		updatePaused();
 		externalDisplay.start();
 		requestAudioFocus();
@@ -1501,8 +1546,6 @@ public class Beebdroid extends AppCompatActivity
 	public void onMenuClicked(View v) {
 		androidx.appcompat.widget.PopupMenu popup = new androidx.appcompat.widget.PopupMenu(this, v);
 		popup.getMenuInflater().inflate(R.menu.main_overflow, popup.getMenu());
-		popup.getMenu().findItem(R.id.menu_mouse_joystick).setChecked(mouseJoystick);
-		popup.getMenu().findItem(R.id.menu_pc_letters).setChecked(pcLetters);
 		popup.getMenu().findItem(R.id.menu_pip).setVisible(supportsPip());
 		popup.setOnMenuItemClickListener(item -> {
 			int id = item.getItemId();
@@ -1530,11 +1573,10 @@ public class Beebdroid extends AppCompatActivity
 				chooseMachine();
 			} else if (id == R.id.menu_sideways_roms) {
 				chooseSidewaysRomBank();
-			} else if (id == R.id.menu_mouse_joystick) {
-				setMouseJoystick(!mouseJoystick);
-			} else if (id == R.id.menu_pc_letters) {
-				pcLetters = !pcLetters;
-				UserPrefs.setPcLetters(this, pcLetters);
+			} else if (id == R.id.menu_settings) {
+				startActivity(new Intent(this, SettingsActivity.class));
+			} else if (id == R.id.menu_type_command) {
+				typeCommand();
 			} else if (id == R.id.menu_about) {
 				startActivity(new Intent(this, AboutActivity.class));
 			} else if (id == R.id.menu_share || id == R.id.menu_input) {

@@ -18,6 +18,20 @@
         <item name="colorSurfaceContainerHigh">#FF383838</item>
     </style>
 
+    <!-- Settings: the same colours, with an action bar for the title and Up button -->
+    <style name="Theme.Settings" parent="@style/Theme.Material3.Dark">
+        <item name="colorPrimary">@color/bbc_red_light</item>
+        <item name="colorOnPrimary">#FF000000</item>
+        <item name="colorPrimaryContainer">@color/bbc_red</item>
+        <item name="colorOnPrimaryContainer">#FFFFFFFF</item>
+        <item name="colorSecondary">@color/teletext_yellow</item>
+        <item name="colorOnSecondary">#FF000000</item>
+        <item name="android:colorBackground">#FF202020</item>
+        <item name="colorSurface">#FF2A2A2A</item>
+        <item name="colorSurfaceContainer">#FF303030</item>
+        <item name="colorSurfaceContainerHigh">#FF383838</item>
+    </style>
+
     <!-- Light dialogs (Load disk, About): their layouts use dark text on white -->
     <style name="Theme.DialogTheme" parent="@style/Theme.Material3.Light.Dialog">
         <item name="windowNoTitle">true</item>

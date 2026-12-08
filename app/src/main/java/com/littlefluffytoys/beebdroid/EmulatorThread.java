@@ -66,6 +66,12 @@ final class EmulatorThread extends Thread implements SurfaceHolder.Callback {
 		}
 	}
 
+	private volatile boolean rewindEnabled = true;
+
+	void setRewindEnabled(boolean on) {
+		rewindEnabled = on;
+	}
+
 	void shutdown() {
 		synchronized (lock) {
 			running = false;

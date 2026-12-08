@@ -84,11 +84,47 @@ int makecol(unsigned char r, unsigned char g, unsigned char b) {
 }
 
 
+/* Display options set from Java (bbcSetDisplay): 1 = trim, 2 = keep shape, 4 = CRT */
+int display_flags = 3;
+
+/* Area the program draws on, for "trim unused borders". It grows at once
+ * when a frame draws outside it, and shrinks to the union of the last
+ * half second's frames, so it doesn't flicker or jump. */
+static int t_x0, t_x1, t_y0, t_y1, t_valid;
+static int a_x0 = 65535, a_x1, a_y0 = 65535, a_y1, a_frames;
+
+static void track_picture(void)
+{
+	if (firstx < lastx && firsty < lasty) {
+		if (firstx < a_x0) a_x0 = firstx;
+		if (lastx > a_x1) a_x1 = lastx;
+		if (firsty < a_y0) a_y0 = firsty;
+		if (lasty > a_y1) a_y1 = lasty;
+		if (!t_valid) {
+			t_x0 = firstx; t_x1 = lastx; t_y0 = firsty; t_y1 = lasty; t_valid = 1;
+		} else {
+			if (firstx < t_x0) t_x0 = firstx;
+			if (lastx > t_x1) t_x1 = lastx;
+			if (firsty < t_y0) t_y0 = firsty;
+			if (lasty > t_y1) t_y1 = lasty;
+		}
+	}
+	if (++a_frames >= 25) {
+		if (a_x0 < a_x1 && a_y0 < a_y1) {
+			t_x0 = a_x0; t_x1 = a_x1; t_y0 = a_y0; t_y1 = a_y1;
+		}
+		a_x0 = a_y0 = 65535;
+		a_x1 = a_y1 = 0;
+		a_frames = 0;
+	}
+}
+
 void doblit()
 {
 	lasty++;
 
-	// Centers the image, AFAICS
+	// The classic 672x272 window, centred on the picture. Screenshots and
+	// save-state thumbnails always use this.
 	int c=(lastx+firstx)/2;
 	s_firstx=c-336;
 	s_lastx=c+336;
@@ -96,7 +132,19 @@ void doblit()
 	s_firsty=c-136;
 	s_lasty=c+136;
 
-	blit_to_screen(s_firstx,s_firsty, s_lastx-s_firstx, s_lasty-s_firsty);
+	track_picture();
+	int x0 = s_firstx, y0 = s_firsty, x1 = s_lastx, y1 = s_lasty;
+	if ((display_flags & 1) && t_valid) {
+		x0 = t_x0; x1 = t_x1; y0 = t_y0; y1 = t_y1;
+		// Don't zoom into a sliver (e.g. a screen with one line of text)
+		if (x1 - x0 < 320) { c = (x0 + x1) / 2; x0 = c - 160; x1 = c + 160; }
+		if (y1 - y0 < 128) { c = (y0 + y1) / 2; y0 = c - 64; y1 = c + 64; }
+		if (x0 < 0) x0 = 0;
+		if (y0 < 0) y0 = 0;
+		if (x1 > 1024) x1 = 1024;
+		if (y1 > 320) y1 = 320;          // rows uploaded to the texture
+	}
+	blit_to_screen(x0, y0, x1 - x0, y1 - y0);
 	firstx=firsty=65535;
 	lastx=lasty=0;
 }

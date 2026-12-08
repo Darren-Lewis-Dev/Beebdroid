@@ -67,4 +67,32 @@
     <string name="rom_too_big">That file is bigger than 16K. Only single 8K or 16K ROM images can be loaded.</string>
     <string name="rom_not_a_rom">That doesn\'t look like a BBC sideways ROM image</string>
     <string name="rom_cannot_save">Couldn\'t save the ROM</string>
+    <string name="menu_settings">Settings</string>
+    <string name="menu_type_command">Type a command…</string>
+    <string name="settings_display">Display</string>
+    <string name="settings_trim_borders">Trim unused borders</string>
+    <string name="settings_trim_borders_summary">Show only the part of the screen the program uses</string>
+    <string name="settings_keep_shape">Keep picture shape</string>
+    <string name="settings_keep_shape_summary">Show the picture in the BBC\'s proportions instead of stretching it</string>
+    <string name="settings_crt">CRT look</string>
+    <string name="settings_crt_summary">Scanlines and a slight curve, like an old TV</string>
+    <string name="settings_speed">Speed</string>
+    <string name="settings_ff_speed">Fast-forward speed</string>
+    <string name="settings_rewind">Rewind</string>
+    <string name="settings_rewind_summary">Keep the last 10 seconds so you can step back</string>
+    <string name="settings_input">Keyboard and mouse</string>
+    <string name="settings_pc_letters_summary">Letters type what\'s printed on your keyboard, whatever the BBC\'s CAPS LOCK</string>
+    <string name="settings_mouse_summary">The mouse pointer over the screen is BBC joystick 1; the left button is fire</string>
+    <string-array name="ff_speed_names">
+        <item>2× normal speed</item>
+        <item>4× normal speed</item>
+        <item>8× normal speed</item>
+    </string-array>
+    <string-array name="ff_speed_values">
+        <item>2</item>
+        <item>4</item>
+        <item>8</item>
+    </string-array>
+    <string name="type_command_hint">e.g. OPEN DOOR</string>
+    <string name="type_command_send">Type it</string>
 </resources>
