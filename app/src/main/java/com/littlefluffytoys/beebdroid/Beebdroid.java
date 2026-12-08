@@ -487,6 +487,12 @@ public class Beebdroid extends AppCompatActivity
 			// CAPS LOCK is set to
 			int code = BbcCharMap.codeFor((char) uc);
 			if (code != NO_BBC_KEY) {
+				if (!capsLockOff && Character.isLowerCase(uc)) {
+					// Only the Master gives lower case for SHIFT+letter with
+					// CAPS LOCK on, so turn CAPS LOCK off, as a person would
+					tapCapsLock();
+					capsLockOff = true;
+				}
 				return capsLockOff ? (code ^ 0x300) : code;
 			}
 		}
@@ -588,6 +594,14 @@ public class Beebdroid extends AppCompatActivity
 		// mapped for CAPS LOCK on; if it is off, swap their SHIFT state.
 		Integer status = onEmuWait(() -> bbcPeek(0x25A));
 		boolean capsOff = status != null && (status & 0x10) != 0;
+		// With CAPS LOCK on, only the Master's OS gives lower case for
+		// SHIFT+letter; OS 1.20 (Model B) and 2.00 (B+) ignore SHIFT. So for
+		// lower case, turn CAPS LOCK off while typing and back on afterwards.
+		boolean toggled = false;
+		if (!capsOff && hasLowerCase(text)) {
+			tapCapsLock();
+			capsOff = toggled = true;
+		}
 		for (char ch : text.replace("\r\n", "\n").toCharArray()) {
 			int code = BbcCharMap.codeFor(ch);
 			if (code == NO_BBC_KEY) {
@@ -599,6 +613,24 @@ public class Beebdroid extends AppCompatActivity
 			bbcKey(code, 0, 1);
 			bbcKey(code, 0, 0);
 		}
+		if (toggled) {
+			tapCapsLock();
+		}
+	}
+
+	private static boolean hasLowerCase(String s) {
+		for (int i = 0; i < s.length(); i++) {
+			char c = s.charAt(i);
+			if (c >= 'a' && c <= 'z') {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private void tapCapsLock() {
+		bbcKey(BeebKeys.BBCKEY_CAPS, 0, 1);
+		bbcKey(BeebKeys.BBCKEY_CAPS, 0, 0);
 	}
 
 	/** "Paste text" menu item: types the clipboard contents. */
