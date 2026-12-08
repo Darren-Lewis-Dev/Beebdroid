@@ -18,7 +18,7 @@ The `modernise-android` branch, starting from `1145109` on
 
 ## What changed and why
 
-### Build (`824e8b9`)
+### Build (`9891788`)
 
 - New Gradle wrapper with a distribution checksum. The build uses the plugins
   DSL and `google()`/`mavenCentral()`, because jcenter and the OUYA repository
@@ -34,7 +34,7 @@ The `modernise-android` branch, starting from `1145109` on
   - the committed 32-bit `.so` files
 - `android:exported` added to every activity.
 
-### Native code (`e5c4d2c`, `b6678ae`)
+### Native code (`b5d93f3`, `9623ca8`)
 
 - **New portable C CPU core (`jni/6502exec.c`).** The 6502 main loop existed
   only as 32-bit ARM and x86 assembly, so no 64-bit library could be built.
@@ -69,7 +69,7 @@ The `modernise-android` branch, starting from `1145109` on
     passes).
   - The assembly files stay in the tree for reference but are not built.
 
-### Java (`40360ea`)
+### Java (`730a30d`)
 
 - Apache `HttpClient` / `AndroidHttpClient` → `HttpURLConnection`.
   `http://` URLs are upgraded to `https://`, since cleartext traffic is
@@ -92,7 +92,7 @@ The `modernise-android` branch, starting from `1145109` on
 - `UserPrefs` is no longer a `PreferenceActivity`. It reads the same
   preferences file without `android.preference`.
 
-### Storage (`851cb45`)
+### Storage (`922e2a1`)
 
 - The vendored NoNonsense-FilePicker browsed the raw filesystem, which scoped
   storage breaks. It is replaced by a "Local" tab that uses the system
@@ -101,7 +101,7 @@ The `modernise-android` branch, starting from `1145109` on
   list.
 - No storage permissions are needed.
 
-### Lint (`677336a`)
+### Lint (`f7efdb3`)
 
 - Fixed all 6 lint errors, including two real bugs:
   - The landscape layout's Save button called a method that doesn't exist
@@ -110,7 +110,7 @@ The `modernise-android` branch, starting from `1145109` on
 - `./gradlew assembleDebug lintDebug` passes. A minimal GitHub Actions
   workflow runs both.
 
-### Fixes from emulator testing (`91ed155`)
+### Fixes from emulator testing (`13e71f2`)
 
 - **AudioTrack creation crash:** AudioFlinger refused the track immediately
   after install ("uid not found"). Audio failure is now non-fatal: the
@@ -125,7 +125,7 @@ The `modernise-android` branch, starting from `1145109` on
   NullPointerException.
 - Removed per-switch ROMSEL logging from the hot path.
 
-### Licence and disk intents (`4219ee9` and following)
+### Licence and disk intents (`1ca7772` and following)
 
 - **Licence files:** added `LICENSE` (GPL v2) and `NOTICE`. The original
   About screen already declared GPL v2 and the core is derived from B-em
@@ -188,8 +188,8 @@ Verified on the Android 17 emulator:
 
 ### Roadmap batch: threading, input, gamepads, save states, more machines
 
-Commits `e59fede`, `9299e26`, `8ea03c5`, `8253735`, `4f3d860` and
-`ee2ee9b`.
+Commits `0effbb5`, `a9e999f`, `b173fcc`, `63b75e1`, `c836b6b` and
+`7e7350c`.
 
 **Emulation thread**
 - The emulator runs on its own thread (`EmulatorThread`), paced against
@@ -270,7 +270,7 @@ Commits `e59fede`, `9299e26`, `8ea03c5`, `8253735`, `4f3d860` and
 
 ### Platform integrations batch
 
-Commits `353e3de` to `a68273d`.
+Commits `2b48de2` to `fd9b3a7`.
 
 **Data safety**
 - The installed-disk index moved from the cache directory to app files
