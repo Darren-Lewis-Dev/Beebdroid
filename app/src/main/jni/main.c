@@ -654,6 +654,48 @@ static const char* gFragmentShader = "\
     }\n\
     ";
 
+/* "CRT look": slight barrel curve, dark gaps between scanlines and darker
+ * edges. u_rect is the picture's area in the texture (s0, t0, s1, t1) and
+ * u_lines the number of BBC scanlines in it. */
+static const char* gCrtFragmentShader =
+    "precision mediump float;\n"
+    "varying mediump vec2 v_texcoord;\n"
+    "uniform sampler2D texture;\n"
+    "uniform vec4 u_rect;\n"
+    "uniform float u_lines;\n"
+    "void main() {\n"
+    "  vec2 uv = (v_texcoord - u_rect.xy) / (u_rect.zw - u_rect.xy);\n"
+    "  vec2 c = uv * 2.0 - 1.0;\n"
+    "  c *= 1.0 + 0.045 * (c.yx * c.yx);\n"
+    "  if (abs(c.x) > 1.0 || abs(c.y) > 1.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }\n"
+    "  vec2 p = c * 0.5 + 0.5;\n"
+    "  vec3 col = texture2D(texture, u_rect.xy + p * (u_rect.zw - u_rect.xy)).rgb;\n"
+    "  float scan = 0.6 + 0.4 * sin(fract(p.y * u_lines) * 3.14159);\n"
+    "  float vig = 1.0 - 0.3 * dot(c * c, vec2(0.5, 0.5));\n"
+    "  gl_FragColor = vec4(min(col * scan * vig * 1.15, 1.0), 1.0);\n"
+    "}\n";
+
+GLuint gProgramCrt;
+static GLint uCrtRect = -1, uCrtLines = -1;
+
+static GLuint linkProgram(GLuint vs, GLuint fs)
+{
+    GLuint p = glCreateProgram();
+    glAttachShader(p, vs);
+    glAttachShader(p, fs);
+    glBindAttribLocation(p, ATTRIB_VERTEX, "vPosition");
+    glBindAttribLocation(p, ATTRIB_TEXCOORD, "texcoord");
+    glLinkProgram(p);
+    GLint ok = GL_FALSE;
+    glGetProgramiv(p, GL_LINK_STATUS, &ok);
+    if (ok != GL_TRUE) {
+        LOGE("Could not link CRT program");
+        glDeleteProgram(p);
+        return 0;
+    }
+    return p;
+}
+
 //
 // bbcInitGl
 //
@@ -703,6 +745,17 @@ JNIEXPORT jint JNICALL Java_com_littlefluffytoys_beebdroid_Beebdroid_bbcInitGl(J
         LOGE("Could not create program.");
         return 0;
     }
+    /* Optional CRT shader; without it the plain picture is used */
+    gProgramCrt = 0;
+    GLuint crtShader = loadShader(GL_FRAGMENT_SHADER, gCrtFragmentShader);
+    if (crtShader) {
+        gProgramCrt = linkProgram(vertexShader, crtShader);
+        if (gProgramCrt) {
+            uCrtRect = glGetUniformLocation(gProgramCrt, "u_rect");
+            uCrtLines = glGetUniformLocation(gProgramCrt, "u_lines");
+        }
+    }
+
     gvPositionHandle = glGetAttribLocation(gProgram, "vPosition");
     checkGlError("glGetAttribLocation");
     gvTexCoord = glGetAttribLocation(gProgram, "texcoord");
@@ -785,7 +838,14 @@ void blit_to_screen(int source_x, int source_y, int width, int height)
             	             1024,320, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, b->pixels);
 
 
-    glUseProgram(gProgram);
+    if ((display_flags & 4) && gProgramCrt) {
+        glUseProgram(gProgramCrt);
+        glUniform4f(uCrtRect, source_x / 1024.0f, source_y / 512.0f,
+                    (source_x + width) / 1024.0f, (source_y + height) / 512.0f);
+        glUniform1f(uCrtLines, (float)height);
+    } else {
+        glUseProgram(gProgram);
+    }
 
     glBindBuffer(GL_ARRAY_BUFFER, vertexBufferId);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexBufferId);

@@ -14,13 +14,15 @@ public class SettingsActivity extends AppCompatActivity {
 	@Override
 	protected void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
+		setContentView(R.layout.activity_settings);
+		setSupportActionBar(findViewById(R.id.settingsToolbar));
 		setTitle(R.string.menu_settings);
 		if (getSupportActionBar() != null) {
 			getSupportActionBar().setDisplayHomeAsUpEnabled(true);
 		}
 		if (savedInstanceState == null) {
 			getSupportFragmentManager().beginTransaction()
-					.replace(android.R.id.content, new SettingsFragment())
+					.replace(R.id.settingsContainer, new SettingsFragment())
 					.commit();
 		}
 	}

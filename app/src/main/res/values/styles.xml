@@ -19,7 +19,7 @@
     </style>
 
     <!-- Settings: the same colours, with an action bar for the title and Up button -->
-    <style name="Theme.Settings" parent="@style/Theme.Material3.Dark">
+    <style name="Theme.Settings" parent="@style/Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">@color/bbc_red_light</item>
         <item name="colorOnPrimary">#FF000000</item>
         <item name="colorPrimaryContainer">@color/bbc_red</item>

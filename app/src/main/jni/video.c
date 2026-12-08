@@ -135,7 +135,8 @@ void doblit()
 	track_picture();
 	int x0 = s_firstx, y0 = s_firsty, x1 = s_lastx, y1 = s_lasty;
 	if ((display_flags & 1) && t_valid) {
-		x0 = t_x0; x1 = t_x1; y0 = t_y0; y1 = t_y1;
+		// A little border, so text isn't jammed against the edge
+		x0 = t_x0 - 12; x1 = t_x1 + 12; y0 = t_y0 - 6; y1 = t_y1 + 6;
 		// Don't zoom into a sliver (e.g. a screen with one line of text)
 		if (x1 - x0 < 320) { c = (x0 + x1) / 2; x0 = c - 160; x1 = c + 160; }
 		if (y1 - y0 < 128) { c = (y0 + y1) / 2; y0 = c - 64; y1 = c + 64; }
