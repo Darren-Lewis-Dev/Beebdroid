@@ -47,3 +47,8 @@ build/
 
 # Local emulator test screenshots
 phase4/
+
+# Release signing secrets: never commit
+*.jks
+*.keystore
+*keystore.properties

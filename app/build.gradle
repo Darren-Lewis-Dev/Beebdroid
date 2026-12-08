@@ -2,6 +2,16 @@ plugins {
     id 'com.android.application'
 }
 
+// Release signing: point BEEBDROID_SIGNING (environment variable or Gradle
+// property) at a properties file with storeFile, storePassword, keyAlias and
+// keyPassword. Keep that file and the keystore outside the repository.
+// Without it, release builds are left unsigned.
+def signingPropsPath = System.getenv('BEEBDROID_SIGNING') ?: findProperty('BEEBDROID_SIGNING')
+def signingProps = new Properties()
+if (signingPropsPath && file(signingPropsPath).exists()) {
+    file(signingPropsPath).withInputStream { signingProps.load(it) }
+}
+
 android {
     namespace 'com.littlefluffytoys.beebdroid'
     compileSdk 37
@@ -31,8 +41,24 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 
+    signingConfigs {
+        if (signingProps.getProperty('storePassword')) {
+            release {
+                // storeFileWsl lets the same file work from WSL and Windows
+                def wsl = signingProps.getProperty('storeFileWsl')
+                storeFile file(wsl && file(wsl).exists() ? wsl : signingProps.getProperty('storeFile'))
+                storePassword signingProps.getProperty('storePassword')
+                keyAlias signingProps.getProperty('keyAlias')
+                keyPassword signingProps.getProperty('keyPassword')
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (signingProps.getProperty('storePassword')) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
         }
