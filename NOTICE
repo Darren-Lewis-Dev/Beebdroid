@@ -36,6 +36,9 @@ Authors and origins
 
 ROM images
 ----------
+BBC Micro ROMs are copyright Acorn Computers and included for preservation,
+as in the original Beebdroid.
+
 app/src/main/assets/roms/bplus (B+ OS 2.0, DFS 2.26) and roms/master
 (MOS 3.20, default CMOS image) come from B-em's roms/ directory, which
 distributes them "in good faith"; the same terms apply.

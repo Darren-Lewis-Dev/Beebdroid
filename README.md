@@ -168,6 +168,7 @@ See [NOTICE](NOTICE) for authorship and third-party material.
 
 ## ROMs
 
-The bundled ROM images are Acorn copyright and have been distributed with
-BBC Micro emulators for many years. Check that their use suits you before
-publishing builds.
+BBC Micro ROMs are copyright Acorn Computers and included for preservation,
+as in the original Beebdroid. They are not covered by the GPL. The Model B
+ROMs (OS 1.2, BASIC 2, DFS 0.9) were already in the original app; the B+
+and Master ROMs come from B-em's `roms` directory. See `NOTICE`.
