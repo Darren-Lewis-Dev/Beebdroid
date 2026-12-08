@@ -164,9 +164,11 @@ LOGF("writemem_ex! addr=%04X val=%02X", addr, val16);
 				mem_write_romsel(val);
 				break;
 			case 0xFE34:
-				if (machine_model == MODEL_B) {
-					mem_write_romsel(val);     /* ROMSEL is mirrored on a Model B */
-				} else {
+				/* Model B: ignored, as in the original Beebdroid, BeebEm and
+				 * jsbeeb. Many archive discs write &FE34 (the Master's ACCCON)
+				 * unconditionally "for Master compatibility"; treating it as a
+				 * ROMSEL mirror pages BASIC out and crashes them. */
+				if (machine_model != MODEL_B) {
 					mem_write_acccon(val);
 				}
 				break;
