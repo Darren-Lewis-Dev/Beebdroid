@@ -59,7 +59,23 @@ public class LoadDisk extends AppCompatActivity {
     public static class GamesListFragment extends ListFragment {
         public GamesListFragment() {
             setListAdapter(adapter);
+        }
+
+        @Override
+        public void onCreate(Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            // Start the download once the fragment is attached, not in the
+            // constructor: with no network the error came back before the
+            // fragment had an activity, and the toast crashed.
             refreshOnlineList();
+        }
+
+        @Override
+        public void onDestroy() {
+            if (downloadTask != null) {
+                downloadTask.cancel();
+            }
+            super.onDestroy();
         }
 
         List<DiskInfo> onlineDisks = new ArrayList<DiskInfo>();
@@ -167,7 +183,9 @@ public class LoadDisk extends AppCompatActivity {
                 }
                 @Override
                 protected void onError(String errorText) {
-                    Toast.makeText(getActivity(), errorText, Toast.LENGTH_SHORT).show();
+                    if (getActivity() != null) {
+                        Toast.makeText(getActivity(), errorText, Toast.LENGTH_SHORT).show();
+                    }
                 }
             };
             downloadTask.execute();
@@ -205,21 +223,25 @@ public class LoadDisk extends AppCompatActivity {
                         try {
                             Utils.unzip(tmpFile, targetFile, true);
                         } catch (IOException e) {
-                            Toast.makeText(getActivity(), "Error processing zipped disk image: " + e.toString(), Toast.LENGTH_SHORT).show();
+                            Toast.makeText(App.app, "Error processing zipped disk image: " + e.toString(), Toast.LENGTH_SHORT).show();
                             return;
                         }
                     }
                     else {
                         tmpFile.renameTo(targetFile);
                     }
-                    Toast.makeText(getActivity(), "Installed OK!", Toast.LENGTH_SHORT).show();
-                    getActivity().setResult(ID_RESULT_LOADDISK);
+                    Toast.makeText(App.app, "Installed OK!", Toast.LENGTH_SHORT).show();
                     selectedDisk = InstalledDisks.add(onlineDiskInfo);
-                    getActivity().finish();
+                    // The user may have left this screen while the download ran.
+                    Activity activity = getActivity();
+                    if (activity != null) {
+                        activity.setResult(ID_RESULT_LOADDISK);
+                        activity.finish();
+                    }
                 }
                 @Override
                 protected void onError(String errorText) {
-                    Toast.makeText(getActivity(), errorText, Toast.LENGTH_SHORT).show();
+                    Toast.makeText(App.app, errorText, Toast.LENGTH_SHORT).show();
                 }
 
             };
